@@ -5,7 +5,7 @@ scrambled; use vendor data (e.g. CubeMX XML) for pin tables. Vendor text is copy
 folder (docs/datasheets/md/).
 
 Run: python -I tools/pdf2md.py <out dir> <pdf> [<pdf> ...]      (needs PyMuPDF: pip install pymupdf)
-From a project repo (<template> = your HW-Project-Template clone, wherever it is):
+From a project repo (<template> = your ai-hardware-design-template clone, wherever it is):
      python -I <template>/tools/pdf2md.py docs/datasheets/md "<datasheet store>/<file>.pdf"
 Master copy (moved here from the STM32N6 repos 2026-11-23).
 """

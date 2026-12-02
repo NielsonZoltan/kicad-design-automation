@@ -1,8 +1,30 @@
-# HW-Tools
+# KiCad Design Automation
 
-Command-line tools for KiCad hardware projects: plaintext-schematic netlist checks, parametric part search, a placement and routing pipeline, post-route crosstalk and plane maps, gated releases. Each tool is one Python file; take the whole set, one group, or a single tool.
+Python command-line tools that automate and verify **KiCad** PCB design: a pin-for-pin **netlist diff against a plaintext schematic**, schematic sheet generation, **DigiKey parametric part search** and BOM stock/lifecycle checks, scripted **placement and routing** (annealing, fan-out, Freerouting, GND stitching, fiducials, panelization), **post-route crosstalk / proximity checks**, **ground-plane and reference-plane maps**, a **2D field-solver trace impedance** calculator, IPC-2221 **current capacity** checks, and **gated release outputs** (Gerbers, drill, BOM, CPL, STEP). KiCad 10, Python 3.11+. Each tool is one file; take one, a group, or all 49. They are written to be run by engineers and by AI coding agents such as Claude Code.
 
-These are the tools behind [HW-Project-Template](https://github.com/NielsonZoltan/HW-Project-Template), our phase-gated process for hardware design with an AI agent. They grew out of real boards and are kept honest the same way the boards are.
+These are the tools behind [ai-hardware-design-template](https://github.com/NielsonZoltan/ai-hardware-design-template), our phase-gated process for designing hardware with an AI agent. They grew out of real boards (STM32, TMS570 and C2000 boards, 4- and 6-layer, BGA) and are held to the same standard as the boards.
+
+## Which tool do I need?
+
+| I want to… | Tool |
+|---|---|
+| Prove the KiCad schematic connects exactly what I intended | `netlist_diff.py` (against a plaintext schematic) |
+| Generate or resync a schematic sheet from a text netlist | `gen_sheet_from_plaintext.py`, `sync_sheet.py` |
+| Find the best in-stock part by my own criteria, not a vendor shortlist | `part_search.py` |
+| Check every BOM line for stock, lifecycle and price before ordering | `bom_check.py`, `bom_reels.py` (pick-and-place reel count) |
+| Write MPN / manufacturer / datasheet fields into the schematic | `apply_mpn.py` |
+| Get a first placement and routing on a new board | `pcb_from_netlist.py` → `place.py` → `fixup_placement.py` → `fanout.py` → `route_inner.py` |
+| Score a placement against my layout rules | `layout_score.py` |
+| Check crosstalk / spacing between analog, PWM and clock nets after routing | `proximity_check.py`, `prox_map.py` |
+| Find weak ground-plane islands and missing stitching vias | `weak_map.py`, `stitch.py`, `ring_map.py` |
+| Check fast nets have a solid reference plane | `ref_check.py` |
+| Calculate trace width for a target impedance (50 Ω, 90 Ω USB diff) | `impedance.py --target` |
+| Check power traces and vias carry their current | `current_check.py` |
+| Widen power traces (and spread signals) after routing, without breaking DRC or crosstalk rules | `fatten.py` *(experimental)* |
+| Generate castellated-hole, shield-can or 0 Ω selector footprints | `gen_castellated.py`, `gen_shield.py`, `gen_selector.py` |
+| Run every check and map after a save | `check_all.py` |
+| Build release outputs only when ERC/DRC/parity are clean and the board is tagged | `release.py` |
+| Turn a datasheet PDF into citable, greppable text | `pdf2md.py` |
 
 ## How the tools are held to account
 
@@ -19,7 +41,7 @@ Some provenance notes name a product series that isn't public yet; it appears as
 **Whole set (recommended for a project):** add this repo as a submodule at `tools/`, so every command reads `python tools/<tool>.py --board hardware/<BOARD>`:
 
 ```
-git submodule add https://github.com/NielsonZoltan/HW-Tools tools
+git submodule add https://github.com/NielsonZoltan/kicad-design-automation tools
 git submodule update --init --recursive
 ```
 
@@ -71,6 +93,14 @@ git submodule update --init --recursive
 | [`bom_reels.py`](bom_reels.py) | Counts pick-and-place reels; flags one value in several footprints. | `hwboard` | – | 0.1.0 |
 | [`build_lib.py`](build_lib.py) | Project library from untouched vendor downloads, every fix in a table with its reason. | `hwboard` | – | 0.1.0 |
 
+### Footprint generators: castellations, shields, selector jumpers
+
+| Tool | What it does | Needs beside it | Requires | Version |
+|---|---|---|---|---|
+| [`gen_castellated.py`](gen_castellated.py) | Castellated edge footprint: N positions, half-cut plated hole + inner hole, any pitch / spacing / drill / pad. | – | – | 0.1.0 |
+| [`gen_shield.py`](gen_shield.py) | Board-level shield footprints: no-paste GND ring for a frame (+ 3D model) and a fab-only cover outline. Limits: land width is a suggestion when the maker gives no land drawing. | – | – | 0.1.0 |
+| [`gen_selector.py`](gen_selector.py) | L-shaped 0-ohm selector footprint: one resistor routes a signal to A or B with no stub. | – | – | 0.1.0 |
+
 ### PCB: placement and routing pipeline (KiCad's Python)
 
 | Tool | What it does | Needs beside it | Requires | Version |
@@ -86,8 +116,9 @@ git submodule update --init --recursive
 | [`panel.py`](panel.py) | 1 x 1 panel: frame, tabs with mouse bites, tooling holes, rail fiducials. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`current_check.py`](current_check.py) | Power-track current capacity (IPC-2221B), DC solve per net, IR drop, via capacity. Needs: fab profiles from <project>/fab/ or --inner-oz/--outer-oz. | `hwboard`, `hwpcb` | kicad, numpy | 0.1.0 |
 | [`sync_footprints.py`](sync_footprints.py) | Swaps PCB footprints to the schematic's in place (position, nets, links kept). | `hwpcb` | kicad | 0.1.0 |
+| [`edge_labels.py`](edge_labels.py) | Net-name silkscreen labels for castellated / edge pads, corners resolved, legend optional. | `hwboard` | kicad | 0.1.0 |
 
-### Post-route checks and maps (KiCad's Python)
+### Post-route checks, maps and copper widening (KiCad's Python)
 
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
@@ -97,12 +128,14 @@ git submodule update --init --recursive
 | [`weak_map.py`](weak_map.py) | Plane-fill map: well stitched / far from a via / weak islands, by severity. | `hwboard`, `pcb_grid` | kicad, numpy, pillow | 0.1.0 |
 | [`ref_check.py`](ref_check.py) | Fast-net length with solid plane on its reference layer, longest uncovered stretches. | `hwboard` | kicad | 0.1.0 |
 | [`ring_map.py`](ring_map.py) *(experimental)* | Shield-ring stitching map: existing vias, where new ones fit, suggested vias. | – | kicad, pillow | 0.1.0 |
+| [`fatten.py`](fatten.py) *(experimental)* | Widens power copper (and optionally spreads + widens signals) on a copy, push-and-shove, gated on DRC + proximity + plane islands with put-back. Limits: --mode all output not yet reviewed by a person; --tighten is a stub. | `hwboard`, `proximity_check`, `ref_check`, `route_geom`, `weak_map` | kicad | 0.1.0 |
+| [`fatten_map.py`](fatten_map.py) *(experimental)* | Picture of fatten.py's changes per copper layer (widened, narrowed, moved, spread, keep-outs). | `hwboard`, `route_geom` | kicad, pillow | 0.1.0 |
 
 ### Project: new board, gated release, bring-up sheet
 
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
-| [`new_board.py`](new_board.py) | New board folder from the template skeleton: fresh KiCad project, lib tables, docs. Needs: needs the HW-Project-Template layout (hardware/BOARD, docs/templates). | `hwboard` | – | 0.1.0 |
+| [`new_board.py`](new_board.py) | New board folder from the template skeleton: fresh KiCad project, lib tables, docs. Needs: needs the ai-hardware-design-template layout (hardware/BOARD, docs/templates). | `hwboard` | – | 0.1.0 |
 | [`release.py`](release.py) | Gated, tag-named release outputs (Gerbers, drill, BOM, CPL, PDF, STEP, manifest). | `hwboard` | – | 0.1.0 |
 | [`bringup_sheet.py`](bringup_sheet.py) | Printable bring-up checklist with every edge pad / ADC pad to probe. | `hwboard` | – | 0.1.0 |
 
@@ -113,10 +146,11 @@ git submodule update --init --recursive
 | [`hwboard.py`](hwboard.py) | Reads board.toml (paths, settings) for every board tool; KiCad install paths. | – | – | 0.1.0 |
 | [`hwpcb.py`](hwpcb.py) | Shared PCB helpers: outline, fixed refs, net-name matching, design-rule numbers from the board. | `hwboard` | kicad | 0.1.0 |
 | [`pcb_grid.py`](pcb_grid.py) | Board raster, in-memory zone fill, plane tie points, copper layer names (for the maps). | – | kicad, numpy | 0.1.0 |
+| [`route_geom.py`](route_geom.py) *(experimental)* | Library for post-route copper tools: obstacle index, board-rule clearances, DRC runner and violation diff, keep-out regions. | `hwboard` | kicad | 0.1.0 |
 
 <!-- CATALOG:END -->
 
-Not here on purpose: tools specific to one product series (castellated edge-pad maps, series design rules, a shield-frame footprint generator). Planned ports are in [`TODO.md`](TODO.md). The LumenPnP board-stand and cut-tape tray generator (browser tool) is its own repo, [LumenPnP-PCB-Stand-and-Discrete-Tray-Generator](https://github.com/NielsonZoltan/LumenPnP-PCB-Stand-and-Discrete-Tray-Generator), included here as a submodule at `pnp_stand/`.
+Not here on purpose: tools specific to one product series (MCU edge-pad maps and a series design-rule set). Planned ports are in [`TODO.md`](TODO.md). The LumenPnP board-stand and cut-tape tray generator (browser tool) is its own repo, [LumenPnP-PCB-Stand-and-Discrete-Tray-Generator](https://github.com/NielsonZoltan/LumenPnP-PCB-Stand-and-Discrete-Tray-Generator), included here as a submodule at `pnp_stand/`.
 
 ## Contributing
 

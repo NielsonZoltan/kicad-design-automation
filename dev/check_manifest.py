@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STD = set(sys.stdlib_module_names)
 PIP = {"PIL": "pillow", "pymupdf": "pymupdf", "fitz": "pymupdf", "numpy": "numpy", "scipy": "scipy",
        "pcbnew": "kicad", "requests": "requests"}
-GROUPS = {"common", "standalone", "parts", "schematic", "pcb", "checks", "project"}
+GROUPS = {"common", "standalone", "parts", "schematic", "footprints", "pcb", "checks", "project"}
 
 
 def scan(path, mods):

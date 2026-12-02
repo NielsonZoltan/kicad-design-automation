@@ -334,7 +334,7 @@ status = "stable"
 summary = "New board folder from the template skeleton: fresh KiCad project, lib tables, docs"
 uses = ["hwboard"]
 requires = []
-needs = "needs the HW-Project-Template layout (hardware/BOARD, docs/templates)"
+needs = "needs the ai-hardware-design-template layout (hardware/BOARD, docs/templates)"
 
 [tools.release]
 group = "project"
@@ -351,3 +351,61 @@ status = "stable"
 summary = "Printable bring-up checklist with every edge pad / ADC pad to probe"
 uses = ["hwboard"]
 requires = []
+
+[tools.gen_castellated]
+group = "footprints"
+version = "0.1.0"
+status = "stable"
+summary = "Castellated edge footprint: N positions, half-cut plated hole + inner hole, any pitch / spacing / drill / pad"
+uses = []
+requires = []
+
+[tools.gen_shield]
+group = "footprints"
+version = "0.1.0"
+status = "stable"
+summary = "Board-level shield footprints: no-paste GND ring for a frame (+ 3D model) and a fab-only cover outline"
+uses = []
+requires = []
+limits = "land width is a suggestion when the maker gives no land drawing"
+
+[tools.gen_selector]
+group = "footprints"
+version = "0.1.0"
+status = "stable"
+summary = "L-shaped 0-ohm selector footprint: one resistor routes a signal to A or B with no stub"
+uses = []
+requires = []
+
+[tools.edge_labels]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Net-name silkscreen labels for castellated / edge pads, corners resolved, legend optional"
+uses = ["hwboard"]
+requires = ["kicad"]
+
+[tools.route_geom]
+group = "common"
+version = "0.1.0"
+status = "experimental"
+summary = "Library for post-route copper tools: obstacle index, board-rule clearances, DRC runner and violation diff, keep-out regions"
+uses = ["hwboard"]
+requires = ["kicad"]
+
+[tools.fatten]
+group = "checks"
+version = "0.1.0"
+status = "experimental"
+summary = "Widens power copper (and optionally spreads + widens signals) on a copy, push-and-shove, gated on DRC + proximity + plane islands with put-back"
+uses = ["hwboard", "proximity_check", "ref_check", "route_geom", "weak_map"]
+requires = ["kicad"]
+limits = "--mode all output not yet reviewed by a person; --tighten is a stub"
+
+[tools.fatten_map]
+group = "checks"
+version = "0.1.0"
+status = "experimental"
+summary = "Picture of fatten.py's changes per copper layer (widened, narrowed, moved, spread, keep-outs)"
+uses = ["hwboard", "route_geom"]
+requires = ["kicad", "pillow"]

@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use these tools, please cite them as below."
+title: "KiCad Design Automation"
+abstract: "Python command-line tools that automate and verify KiCad PCB design: plaintext-schematic netlist diff, part search, placement and routing, post-route crosstalk and plane maps, impedance field solver, gated release."
+type: software
+authors:
+  - name: "Nielson Zoltan"
+repository-code: "https://github.com/NielsonZoltan/kicad-design-automation"
+license: MIT
+keywords: [kicad, pcb-design, eda, design-automation, electronics, hardware, signal-integrity, python]
+date-released: "2026-12-02"

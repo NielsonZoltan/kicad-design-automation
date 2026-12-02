@@ -6,8 +6,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ORDER = [("standalone", "Standalone: copy one file, no board config"),
          ("parts", "Parts: DigiKey search and BOM check (API credentials)"),
          ("schematic", "Schematic: plaintext schematic as the connectivity source of truth"),
+         ("footprints", "Footprint generators: castellations, shields, selector jumpers"),
          ("pcb", "PCB: placement and routing pipeline (KiCad's Python)"),
-         ("checks", "Post-route checks and maps (KiCad's Python)"),
+         ("checks", "Post-route checks, maps and copper widening (KiCad's Python)"),
          ("project", "Project: new board, gated release, bring-up sheet"),
          ("common", "Shared helpers (copied along with the tools that use them)")]
 A, B = "<!-- CATALOG:START (dev/catalog.py writes this) -->", "<!-- CATALOG:END -->"

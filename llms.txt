@@ -1,0 +1,26 @@
+# KiCad Design Automation
+
+> Python command-line tools that automate and verify KiCad PCB design: plaintext-schematic netlist diff, schematic generation, DigiKey parametric part search and BOM check, scripted placement and routing, post-route crosstalk/proximity and ground-plane maps, trace impedance field solver, IPC-2221 current check, gated release outputs. KiCad 10, Python 3.11+, MIT licensed. Each tool is a single Python file.
+
+Use: add the repo as a git submodule at `tools/` in a KiCad project and run `python tools/<tool>.py --board hardware/<BOARD>`; board settings live in `hardware/<BOARD>/board.toml`. Tools that import `pcbnew` run under KiCad's bundled Python. Standalone tools (impedance, pdf2md, doc_edit, redact, same_code, eln_from_git, img2silk_svg) need no board config.
+
+## Docs
+
+- [README](README.md): which tool for which task, catalog with each tool's dependencies, install and versioning
+- [TOOLS.md](TOOLS.md): per-tool inputs, outputs, board.toml keys and verification status (what was and wasn't run)
+- [tools.toml](tools.toml): machine-readable manifest: group, version, local files needed, third-party requirements, status
+- [CONTRIBUTING.md](CONTRIBUTING.md): regression rule for changes, commit format, release process
+
+## Key tools
+
+- [netlist_diff.py](netlist_diff.py): KiCad netlist vs a plaintext schematic, pin for pin
+- [part_search.py](part_search.py): DigiKey parametric search from TOML must/prefer criteria
+- [proximity_check.py](proximity_check.py): post-route crosstalk study with victim/aggressor net groups and layer modes
+- [weak_map.py](weak_map.py): ground-plane island and stitching map
+- [impedance.py](impedance.py): 2D field-solver trace impedance, single-ended and differential
+- [check_all.py](check_all.py): every check and map in one command
+- [release.py](release.py): release outputs gated on ERC/DRC/parity and a git tag
+
+## Optional
+
+- [ai-hardware-design-template](https://github.com/NielsonZoltan/ai-hardware-design-template): the phase-gated design process these tools serve
