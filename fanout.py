@@ -25,7 +25,7 @@ HOW TO RUN (from the project root, KiCad's Python, PCB editor closed)
     3. In1/In2 are left for tools/route_inner.py (everything here is locked first).
   BGA main IC (pad names like "A1"): step 0 gives EVERY netted ball, GND included, a dog-bone first: a NECK_W stub to a
   through via in the diagonal gap pointing away from the package centre (each ball owns one gap, so the vias never
-  collide). Via [pcb.fanout] bga_via / bga_drill (default 0.45 / 0.2: at 0.8 mm pitch that leaves 0.14 mm to the next
+  collide). Via [pcb.fanout] bga_via / bga_drill (default 0.45 / 0.3, the smallest JLCPCB hole without a surcharge: at 0.8 mm pitch that leaves 0.14 mm to the next
   ball and one 0.1 mm track between vias). [pcb.fanout] centre_gap nets dog-bone toward the package centre-line gap
   instead. Caps at a BGA then get their own via instead of a top join to the ball (a join would cross the dog-bones),
   and the GND pour under the body doesn't have to hold the GND balls together.
@@ -259,7 +259,7 @@ def main():
     bga_nets, nbone = set(), 0
     if BGA:
         fo = cfg.get("fanout", {})
-        bv, bd = fo.get("bga_via", 0.45), fo.get("bga_drill", 0.2)
+        bv, bd = fo.get("bga_via", 0.45), fo.get("bga_drill", 0.3)
         # nets whose dog-bone goes into the centre-line gap (only valid for the two rows next to the centre line): e.g.
         # Board-M-STM32N6 VLXSMPS (row G), which keeps its vias > 1 mm from VDDA18PMU (E1) for the analog-vs-SW rule
         CENTRE_GAP = {bare(x) for x in fo.get("centre_gap", [])}

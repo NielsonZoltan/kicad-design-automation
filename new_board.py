@@ -22,11 +22,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from hwboard import KICAD_CLI  # noqa: E402
 
 SCH_VERSION = "20260306"     # KiCad 10.0 eeschema file format
-# Pre-defined sizes for every new project (same set as Series-Infra design_rules.toml [predefined], Landon 2026-11-18):
+# Pre-defined sizes for every new project (same set as Series-Infra design_rules.toml [predefined], Landon 2026-11-18; holes 2026-12-02):
 #   0.10 fine-pitch / BGA neck, 0.15 default signal, 0.25 analog, 0.3 3V3, 0.5 core/buck, 0.6 VIN, 0.8-2.0 power trunks;
-#   vias 0.45/0.20 BGA dog-bone, 0.50/0.25 default, 0.60/0.30 power, 0.80/0.40 high current / stitching.
+#   vias 0.45/0.30 BGA dog-bone, 0.50/0.30 default, 0.60/0.30 power, 0.80/0.40 high current / stitching. Every hole
+#   >= 0.30: at JLCPCB any smaller via hole adds the via fee + Kelvin test + plugging (quote form, 2026-12-02).
 PREDEFINED_TRACKS = [0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50, 0.60, 0.80, 1.00, 1.50, 2.00]
-PREDEFINED_VIAS = [(0.45, 0.20), (0.50, 0.25), (0.60, 0.30), (0.80, 0.40)]
+PREDEFINED_VIAS = [(0.45, 0.30), (0.50, 0.30), (0.60, 0.30), (0.80, 0.40)]
 SYMLIB_VERSION = "20211014"
 
 
