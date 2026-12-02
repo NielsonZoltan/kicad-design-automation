@@ -1,0 +1,3 @@
+[submodule "pnp_stand"]
+	path = pnp_stand
+	url = https://github.com/NielsonZoltan/LumenPnP-PCB-Stand-and-Discrete-Tray-Generator

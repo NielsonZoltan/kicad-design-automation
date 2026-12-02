@@ -1,0 +1,23 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy==2.1.3 scipy==1.14.1
+      - name: Every tool compiles
+        run: python -m compileall -q .
+      - name: tools.toml matches the code
+        run: python dev/check_manifest.py
+      - name: README catalog matches tools.toml
+        run: python dev/catalog.py --check
+      - name: redact.py round trip
+        run: python dev/test_redact.py
+      - name: impedance.py vs exact formulas (Cohn stripline, Hammerstad-Jensen microstrip)
+        run: python impedance.py --selftest
+# Tools that need KiCad's Python (pcbnew) are regression-tested on a reference board before each change lands;
+# see CONTRIBUTING.md. CI cannot run KiCad.

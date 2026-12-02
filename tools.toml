@@ -1,0 +1,353 @@
+# One entry per tool. Checked against the code by dev/check_manifest.py (CI).
+# group: what it belongs with; uses: local files it needs beside it (copy these too); requires: third-party
+# ("kicad" = run with KiCad's Python); status: stable = regression-tested against the original, experimental = not
+# fully verified. Version bumps and changelog/<tool>.md entries come from dev/release_tool.py.
+
+# ---- common
+[tools.hwboard]
+group = "common"
+version = "0.1.0"
+status = "stable"
+summary = "Reads board.toml (paths, settings) for every board tool; KiCad install paths"
+uses = []
+requires = []
+
+[tools.hwpcb]
+group = "common"
+version = "0.1.0"
+status = "stable"
+summary = "Shared PCB helpers: outline, fixed refs, net-name matching, design-rule numbers from the board"
+uses = ["hwboard"]
+requires = ["kicad"]
+
+[tools.pcb_grid]
+group = "common"
+version = "0.1.0"
+status = "stable"
+summary = "Board raster, in-memory zone fill, plane tie points, copper layer names (for the maps)"
+uses = []
+requires = ["kicad", "numpy"]
+
+# ---- standalone
+[tools.impedance]
+group = "standalone"
+version = "0.1.0"
+status = "experimental"
+summary = "2D field-solver trace impedance (single / differential, stripline / microstrip, coplanar pour), --target width"
+uses = []
+requires = ["numpy", "scipy"]
+limits = "no etch trapezoid or solder mask yet"
+
+[tools.pdf2md]
+group = "standalone"
+version = "0.1.0"
+status = "stable"
+summary = "Datasheet PDF to searchable Markdown with one heading per page, so every hit is citable"
+uses = []
+requires = ["pymupdf"]
+
+[tools.img2silk_svg]
+group = "standalone"
+version = "0.1.0"
+status = "stable"
+summary = "Logo bitmap to filled silkscreen SVG"
+uses = []
+requires = ["numpy", "pillow"]
+
+[tools.doc_edit]
+group = "standalone"
+version = "0.1.0"
+status = "stable"
+summary = "Exact, all-or-nothing doc edits from a TOML spec (keeps line endings)"
+uses = []
+requires = []
+
+[tools.same_code]
+group = "standalone"
+version = "0.1.0"
+status = "stable"
+summary = "Proves an edit changed only comments/docstrings (AST compare against a git rev)"
+uses = []
+requires = []
+
+[tools.eln_from_git]
+group = "standalone"
+version = "0.1.0"
+status = "experimental"
+summary = "Lab-notebook skeleton for a day from the git history (repo + submodules)"
+uses = []
+requires = []
+
+[tools.redact]
+group = "standalone"
+version = "0.1.0"
+status = "experimental"
+summary = "Reversible redaction for publishing: codename map + redacted passages from a private log"
+uses = []
+requires = []
+
+# ---- parts
+[tools.part_search]
+group = "parts"
+version = "0.1.0"
+status = "stable"
+summary = "Parametric DigiKey search from TOML must/prefer criteria: price at build qty, stock, lifecycle"
+uses = []
+requires = []
+needs = "DigiKey API credentials (env or .env file)"
+
+[tools.bom_check]
+group = "parts"
+version = "0.1.0"
+status = "stable"
+summary = "BOM vs DigiKey: stock for N boards, lifecycle, price, package vs footprint; DigiKey list upload"
+uses = ["part_search"]
+requires = []
+needs = "DigiKey API credentials (env or .env file)"
+
+# ---- schematic
+[tools.netlist_diff]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "KiCad netlist vs the plaintext schematic, pin for pin (splits, shorts, strays)"
+uses = ["hwboard"]
+requires = []
+
+[tools.gen_sheet_from_plaintext]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Writes a whole KiCad sheet from a plaintext-schematic section"
+uses = ["hwboard"]
+requires = []
+
+[tools.sync_sheet]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP)"
+uses = ["flatten_sheets", "gen_sheet_from_plaintext", "nc_to_labels"]
+requires = []
+
+[tools.nc_to_labels]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Newly netted pins that show as no-connect get a label"
+uses = ["flatten_sheets", "gen_sheet_from_plaintext"]
+requires = []
+
+[tools.restore_refs]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Restores reference designators after a copy-paste re-annotation"
+uses = ["hwboard"]
+requires = []
+
+[tools.flatten_sheets]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Hierarchical sheets onto one page as framed boxes (same UUIDs and refs)"
+uses = ["hwboard"]
+requires = []
+
+[tools.color_labels]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Colours net labels by where the net goes and adds the legend"
+uses = ["hwboard"]
+requires = []
+
+[tools.apply_mpn]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Writes Manufacturer / MPN / extra fields / datasheet links into the schematic from the MPN CSV"
+uses = ["hwboard"]
+requires = []
+
+[tools.bom_reels]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Counts pick-and-place reels; flags one value in several footprints"
+uses = ["hwboard"]
+requires = []
+
+[tools.build_lib]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Project library from untouched vendor downloads, every fix in a table with its reason"
+uses = ["hwboard"]
+requires = []
+
+# ---- pcb
+[tools.pcb_from_netlist]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Board from the schematic: footprints, nets, outline, main IC centred, decoupling at its pins"
+uses = ["hwboard", "hwpcb"]
+requires = ["kicad"]
+
+[tools.place]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Rough placement by annealing (ratsnest, Layout Guide pairs, groups)"
+uses = ["hwpcb"]
+requires = ["kicad"]
+
+[tools.fixup_placement]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Priority-ordered placement fix-up of the critical parts"
+uses = ["hwpcb"]
+requires = ["kicad"]
+
+[tools.layout_score]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Pad-to-pad release-checklist distances: pass count and every miss"
+uses = ["hwpcb"]
+requires = ["kicad"]
+
+[tools.fanout]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Same-net joins, vias per connection, GND stitching per pad, BGA dog-bones"
+uses = ["hwpcb"]
+requires = ["kicad"]
+
+[tools.route_inner]
+group = "pcb"
+version = "0.1.0"
+status = "experimental"
+summary = "Freerouting on the inner layers (DSN out, SES back, pours refilled)"
+uses = ["hwpcb"]
+requires = ["kicad"]
+limits = "Freerouting run and SES import not verified end to end"
+
+[tools.stitch]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Extra GND vias between pours wherever one fits"
+uses = ["hwpcb"]
+requires = ["kicad"]
+
+[tools.fiducials]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Three fiducials, each nearest its corner where it clears copper"
+uses = ["hwboard", "hwpcb"]
+requires = ["kicad"]
+
+[tools.panel]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "1 x 1 panel: frame, tabs with mouse bites, tooling holes, rail fiducials"
+uses = ["hwboard", "hwpcb"]
+requires = ["kicad"]
+
+[tools.current_check]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Power-track current capacity (IPC-2221B), DC solve per net, IR drop, via capacity"
+uses = ["hwboard", "hwpcb"]
+requires = ["kicad", "numpy"]
+needs = "fab profiles from <project>/fab/ or --inner-oz/--outer-oz"
+
+[tools.sync_footprints]
+group = "pcb"
+version = "0.1.0"
+status = "stable"
+summary = "Swaps PCB footprints to the schematic's in place (position, nets, links kept)"
+uses = ["hwpcb"]
+requires = ["kicad"]
+
+# ---- checks
+[tools.check_all]
+group = "checks"
+version = "0.1.0"
+status = "stable"
+summary = "Every check and map in one command after a save, in parallel"
+uses = ["current_check", "hwboard", "layout_score", "netlist_diff", "prox_map", "proximity_check", "ref_check", "ring_map", "weak_map"]
+requires = []
+
+[tools.proximity_check]
+group = "checks"
+version = "0.1.0"
+status = "stable"
+summary = "Post-route crosstalk study: victim / aggressor groups, layer modes, coupled length"
+uses = ["hwboard"]
+requires = ["kicad", "numpy"]
+
+[tools.prox_map]
+group = "checks"
+version = "0.1.0"
+status = "stable"
+summary = "Picture of the proximity hits per copper layer + lookup table"
+uses = ["hwboard", "pcb_grid", "proximity_check"]
+requires = ["kicad", "pillow"]
+
+[tools.weak_map]
+group = "checks"
+version = "0.1.0"
+status = "stable"
+summary = "Plane-fill map: well stitched / far from a via / weak islands, by severity"
+uses = ["hwboard", "pcb_grid"]
+requires = ["kicad", "numpy", "pillow"]
+
+[tools.ref_check]
+group = "checks"
+version = "0.1.0"
+status = "stable"
+summary = "Fast-net length with solid plane on its reference layer, longest uncovered stretches"
+uses = ["hwboard"]
+requires = ["kicad"]
+
+[tools.ring_map]
+group = "checks"
+version = "0.1.0"
+status = "experimental"
+summary = "Shield-ring stitching map: existing vias, where new ones fit, suggested vias"
+uses = []
+requires = ["kicad", "pillow"]
+
+# ---- project
+[tools.new_board]
+group = "project"
+version = "0.1.0"
+status = "stable"
+summary = "New board folder from the template skeleton: fresh KiCad project, lib tables, docs"
+uses = ["hwboard"]
+requires = []
+needs = "needs the HW-Project-Template layout (hardware/BOARD, docs/templates)"
+
+[tools.release]
+group = "project"
+version = "0.1.0"
+status = "stable"
+summary = "Gated, tag-named release outputs (Gerbers, drill, BOM, CPL, PDF, STEP, manifest)"
+uses = ["hwboard"]
+requires = []
+
+[tools.bringup_sheet]
+group = "project"
+version = "0.1.0"
+status = "stable"
+summary = "Printable bring-up checklist with every edge pad / ADC pad to probe"
+uses = ["hwboard"]
+requires = []

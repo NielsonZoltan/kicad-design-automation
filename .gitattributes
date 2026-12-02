@@ -1,0 +1,12 @@
+# KiCad files and every generator in tools/ write LF; checking out LF too keeps regenerated files from showing as changed.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.zip binary
+# 3D models: stored byte for byte (IGES uses fixed-width records)
+*.step binary
+*.stp binary
+*.iges binary
+*.igs binary
+*.stl binary
+*.wrl binary
