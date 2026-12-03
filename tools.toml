@@ -336,6 +336,15 @@ uses = ["hwboard"]
 requires = []
 needs = "needs the ai-hardware-design-template layout (hardware/BOARD, docs/templates)"
 
+[tools.template_diff]
+group = "project"
+version = "0.1.0"
+status = "stable"
+summary = "Template changes since this project was made from it: which files are safe to take, which need a merge"
+uses = []
+requires = []
+needs = "a project made from ai-hardware-design-template (or any template repo, --url)"
+
 [tools.release]
 group = "project"
 version = "0.1.0"

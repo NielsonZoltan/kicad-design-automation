@@ -120,5 +120,6 @@ footprint change in the schematic.
 | Tool | What it does | Status |
 |---|---|---|
 | `new_board.py` | New board folder from `hardware/BOARD`: fresh KiCad project (new root UUID), lib tables, docs from the templates; kicad-cli check | tested on scratch copies |
+| `template_diff.py` | Template commits since the project's start (found by tree match with the first commit), each file marked take / merge / new / deleted; `--take` copies only files the project hasn't changed | tested on a repo generated from the template + a simulated template change (2026-12-03) |
 | `release.py` | Gated, tag-named release outputs (Gerbers/drill zip, BOM, CPL, PDF, STEP, MANIFEST) | tested on a TMS570 scratch clone (gates + draft) |
 | `pdf2md.py` | Datasheet PDF → searchable Markdown, one `## p. N` heading per page so a grep hit gives the page to cite. Output goes to a gitignored folder (`docs/datasheets/md/`, vendor copyright). Needs PyMuPDF. Project repos run it from their template clone, wherever it is: `python -I <template>/tools/pdf2md.py docs/datasheets/md <pdf>` | in use on the STM32N6 repos (master copy here since 2026-11-23) |

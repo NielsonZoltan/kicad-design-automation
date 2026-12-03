@@ -24,6 +24,7 @@ These are the tools behind [ai-hardware-design-template](https://github.com/Niel
 | Generate castellated-hole, shield-can or 0 Ω selector footprints | `gen_castellated.py`, `gen_shield.py`, `gen_selector.py` |
 | Run every check and map after a save | `check_all.py` |
 | Build release outputs only when ERC/DRC/parity are clean and the board is tagged | `release.py` |
+| Pull later template fixes (lessons, checklist items, fab profiles) into a project made from the template | `template_diff.py` |
 | Turn a datasheet PDF into citable, greppable text | `pdf2md.py` |
 
 ## How the tools are held to account
@@ -136,6 +137,7 @@ git submodule update --init --recursive
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
 | [`new_board.py`](new_board.py) | New board folder from the template skeleton: fresh KiCad project, lib tables, docs. Needs: needs the ai-hardware-design-template layout (hardware/BOARD, docs/templates). | `hwboard` | – | 0.1.0 |
+| [`template_diff.py`](template_diff.py) | Template changes since this project was made from it: which files are safe to take, which need a merge. Needs: a project made from ai-hardware-design-template (or any template repo, --url). | – | – | 0.1.0 |
 | [`release.py`](release.py) | Gated, tag-named release outputs (Gerbers, drill, BOM, CPL, PDF, STEP, manifest). | `hwboard` | – | 0.1.0 |
 | [`bringup_sheet.py`](bringup_sheet.py) | Printable bring-up checklist with every edge pad / ADC pad to probe. | `hwboard` | – | 0.1.0 |
 
