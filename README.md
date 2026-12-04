@@ -13,6 +13,7 @@ These are the tools behind [ai-hardware-design-template](https://github.com/Niel
 | Find the best in-stock part by my own criteria, not a vendor shortlist | `part_search.py` |
 | Check every BOM line for stock, lifecycle and price before ordering | `bom_check.py`, `bom_reels.py` (pick-and-place reel count) |
 | Write MPN / manufacturer / datasheet fields into the schematic | `apply_mpn.py` |
+| Colour and shape schematic labels by net group and direction (final pass), with a colour key | `label_style.py` |
 | Get a first placement and routing on a new board | `pcb_from_netlist.py` → `place.py` → `fixup_placement.py` → `fanout.py` → `route_inner.py` |
 | Score a placement against my layout rules | `layout_score.py` |
 | Check crosstalk / spacing between analog, PWM and clock nets after routing | `proximity_check.py`, `prox_map.py` |
@@ -84,6 +85,7 @@ git submodule update --init --recursive
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
 | [`netlist_diff.py`](netlist_diff.py) | KiCad netlist vs the plaintext schematic, pin for pin (splits, shorts, strays). | `hwboard` | – | 0.1.0 |
+| [`label_style.py`](label_style.py) | Final label pass: global labels coloured by net group, shaped by direction from the main chip, plus a colour key. | `hwboard` | – | 0.1.0 |
 | [`gen_sheet_from_plaintext.py`](gen_sheet_from_plaintext.py) | Writes a whole KiCad sheet from a plaintext-schematic section. | `hwboard` | – | 0.1.0 |
 | [`sync_sheet.py`](sync_sheet.py) | Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP). | `flatten_sheets`, `gen_sheet_from_plaintext`, `nc_to_labels` | – | 0.1.0 |
 | [`nc_to_labels.py`](nc_to_labels.py) | Newly netted pins that show as no-connect get a label. | `flatten_sheets`, `gen_sheet_from_plaintext` | – | 0.1.0 |

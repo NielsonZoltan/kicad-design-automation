@@ -114,6 +114,14 @@ summary = "KiCad netlist vs the plaintext schematic, pin for pin (splits, shorts
 uses = ["hwboard"]
 requires = []
 
+[tools.label_style]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Final label pass: global labels coloured by net group, shaped by direction from the main chip, plus a colour key"
+uses = ["hwboard"]
+requires = []
+
 [tools.gen_sheet_from_plaintext]
 group = "schematic"
 version = "0.1.0"
