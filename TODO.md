@@ -15,8 +15,6 @@ change back here"). Each needs its settings loader switched to `hwboard`, then a
 - [ ] Series-Infra takes this repo as a nested submodule; `series_board` wraps `hwboard`; its generic copies go.
 - [ ] Footprint generators get neutral defaults (library folder, generator tag `gen_castellated` instead of
       `nz_gen_seriesm_edge`). Not before the switch: it would change the series' regenerated footprints.
-- [ ] Series-Infra's own `new_board` / `fanout` still default to 0.20 / 0.25 mm via holes (JLCPCB surcharge); this
-      repo moved to >= 0.30 in 91ccb57. Fixed by the switch, or earlier on that side.
 - [ ] Projects seeded by hand before the template was a GitHub template (from template c192ba7): bump `tools/` to
       445c37c or later, then `python tools/template_diff.py init --commit c192ba7`.
 
