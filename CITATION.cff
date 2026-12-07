@@ -6,6 +6,6 @@ type: software
 authors:
   - name: "Nielson Zoltan"
 repository-code: "https://github.com/NielsonZoltan/kicad-design-automation"
-license: MIT
+license: GPL-3.0-or-later
 keywords: [kicad, pcb-design, eda, design-automation, electronics, hardware, signal-integrity, python]
 date-released: "2026-12-02"

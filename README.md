@@ -163,4 +163,4 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md): the regression rule, commit format, an
 
 ## License
 
-[MIT](LICENSE).
+Copyright (C) 2026 Nielson Zoltan. [GNU General Public License v3.0 or later](LICENSE) (GPL-3.0-or-later): you may use, change and share these tools, and anything you distribute that is built from them must be released under the GPL too. Versions published before 2026-12-07 were MIT.
