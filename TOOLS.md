@@ -39,8 +39,9 @@ on the same scratch input and the outputs were byte-compared.
 
 `current_check.py` and `sync_footprints.py` (PCB) are in the PCB section. `cubemx_pinlist.py` (STM32 pin list) was not
 ported: `build_lib.py` here still sorts pins as numbers, so BGA balls ("A1") from it would fail (Series-Infra's
-`build_nz_lib.py` gained a ball sort in af2e43c; port both together). `fetch_datasheet.py` was not ported: it overlaps
-`pdf2md.py` (decide which one is the master). `design_rules.py` was not ported: it applies the Series-M series rule set
+`build_nz_lib.py` gained a ball sort in af2e43c; port both together). `fetch_datasheet.py` was ported 2026-12-07 and is the
+master for datasheets (URL or local PDF -> text cache + optional store copy); `pdf2md.py` stays as the bare
+multi-file converter. `design_rules.py` was not ported: it applies the Series-M series rule set
 (MS-08, `templates/module/`); here each project's rules come from its scope and live in the board's `.kicad_pro` /
 `.kicad_dru` (the PCB tools read them through `hwpcb.rules()`).
 
@@ -123,4 +124,5 @@ footprint change in the schematic.
 | `new_board.py` | New board folder from `hardware/BOARD`: fresh KiCad project (new root UUID), lib tables, docs from the templates; kicad-cli check | tested on scratch copies |
 | `template_diff.py` | Template commits since the project's start (found by tree match with the first commit), each file marked take / merge / new / deleted; `--take` copies only files the project hasn't changed | tested on a repo generated from the template + a simulated template change (2026-12-03) |
 | `release.py` | Gated, tag-named release outputs (Gerbers/drill zip, BOM, CPL, PDF, STEP, MANIFEST) | tested on a TMS570 scratch clone (gates + draft) |
+| `fetch_datasheet.py` | Datasheet URL or local PDF -> text cache with `## p. N` page markers and a source header (URL, date, md5, pages); `--store` also copies the PDF into the shared datasheet store (adds only, never overwrites). Cache folder: `--md`, else `$DATASHEET_TEXT_CACHE` (one shared cache for all projects), else `docs/datasheets/md`. Refuses non-PDF responses (bot walls) and never spoofs headers. Needs Poppler `pdftotext` (PyMuPDF fallback) | ported from Series-Infra 2026-12-07; in use on the RT1176 / probe repos |
 | `pdf2md.py` | Datasheet PDF → searchable Markdown, one `## p. N` heading per page so a grep hit gives the page to cite. Output goes to a gitignored folder (`docs/datasheets/md/`, vendor copyright). Needs PyMuPDF. Project repos run it from their template clone, wherever it is: `python -I <template>/tools/pdf2md.py docs/datasheets/md <pdf>` | in use on the STM32N6 repos (master copy here since 2026-11-23) |

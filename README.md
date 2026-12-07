@@ -26,7 +26,7 @@ These are the tools behind [ai-hardware-design-template](https://github.com/Niel
 | Run every check and map after a save | `check_all.py` |
 | Build release outputs only when ERC/DRC/parity are clean and the board is tagged | `release.py` |
 | Pull later template fixes (lessons, checklist items, fab profiles) into a project made from the template | `template_diff.py` |
-| Turn a datasheet PDF into citable, greppable text | `pdf2md.py` |
+| Fetch a datasheet (URL or PDF) into a shared, citable text cache and the datasheet store | `fetch_datasheet.py` (`pdf2md.py` for bulk local PDFs) |
 
 ## How the tools are held to account
 
@@ -66,6 +66,7 @@ git submodule update --init --recursive
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
 | [`impedance.py`](impedance.py) *(experimental)* | 2D field-solver trace impedance (single / differential, stripline / microstrip, coplanar pour), --target width. Limits: no etch trapezoid or solder mask yet. | – | numpy, scipy | 0.1.0 |
+| [`fetch_datasheet.py`](fetch_datasheet.py) | Datasheet URL or PDF to a citable text cache (page markers, md5 header) plus an optional copy into the datasheet store. | – | pdftotext or pymupdf | 0.1.0 |
 | [`pdf2md.py`](pdf2md.py) | Datasheet PDF to searchable Markdown with one heading per page, so every hit is citable. | – | pymupdf | 0.1.0 |
 | [`img2silk_svg.py`](img2silk_svg.py) | Logo bitmap to filled silkscreen SVG. | – | numpy, pillow | 0.1.0 |
 | [`doc_edit.py`](doc_edit.py) | Exact, all-or-nothing doc edits from a TOML spec (keeps line endings). | – | – | 0.1.0 |

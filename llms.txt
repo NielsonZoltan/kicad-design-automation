@@ -2,7 +2,7 @@
 
 > Python command-line tools that automate and verify KiCad PCB design: plaintext-schematic netlist diff, schematic generation, DigiKey parametric part search and BOM check, scripted placement and routing, post-route crosstalk/proximity and ground-plane maps, trace impedance field solver, IPC-2221 current check, gated release outputs. KiCad 10, Python 3.11+, MIT licensed. Each tool is a single Python file.
 
-Use: add the repo as a git submodule at `tools/` in a KiCad project and run `python tools/<tool>.py --board hardware/<BOARD>`; board settings live in `hardware/<BOARD>/board.toml`. Tools that import `pcbnew` run under KiCad's bundled Python. Standalone tools (impedance, pdf2md, doc_edit, redact, same_code, eln_from_git, img2silk_svg) need no board config.
+Use: add the repo as a git submodule at `tools/` in a KiCad project and run `python tools/<tool>.py --board hardware/<BOARD>`; board settings live in `hardware/<BOARD>/board.toml`. Tools that import `pcbnew` run under KiCad's bundled Python. Standalone tools (impedance, fetch_datasheet, pdf2md, doc_edit, redact, same_code, eln_from_git, img2silk_svg) need no board config.
 
 ## Docs
 
