@@ -18,6 +18,8 @@ HOW TO RUN (from the project root)
          (Nexar = Octopart API). Quota-guarded: 1 matched part per MPN, results cached per day outside the repo
          (~/.cache/part_search/nexar.json), a local usage counter, and a hard stop at --nexar-budget (default 80).
   python tools/part_search.py --nexar-check   log in only (no parts matched, no quota used)
+  python tools/part_search.py --element14-lookup MPN [MPN ...]  element14 / Newark / Farnell stock and price
+         (ELEMENT14_API_KEY; store from ELEMENT14_STORE, default www.newark.com; basic key = 2 calls/s, 1,000/day)
 
   Credentials: DIGIKEY_CLIENT_ID / DIGIKEY_CLIENT_SECRET (and MOUSER_API_KEY for the Mouser options) from the
   environment, else from a .env file (--env, or $DIGIKEY_ENV_FILE). Values are never printed. Standard library only.
@@ -71,7 +73,7 @@ DEFAULT_ENV = pathlib.Path(os.environ.get("DIGIKEY_ENV_FILE")
 def load_env(path):
     # already set in the environment: nothing to read
     if os.environ.get("DIGIKEY_CLIENT_ID") and os.environ.get("DIGIKEY_CLIENT_SECRET") and os.environ.get("MOUSER_API_KEY") \
-            and os.environ.get("NEXAR_CLIENT_ID"):
+            and os.environ.get("NEXAR_CLIENT_ID") and os.environ.get("ELEMENT14_API_KEY"):
         return
     p = pathlib.Path(path)
     if not p.exists():
@@ -79,17 +81,17 @@ def load_env(path):
             return   # DigiKey set in the environment, no .env for the optional Mouser key: fine
         sys.exit(f"No DigiKey credentials: set DIGIKEY_CLIENT_ID/SECRET or point --env at a .env ({p} not found)")
     for line in p.read_text(encoding="utf-8").splitlines():
-        # only DIGIKEY_* / MOUSER_* / NEXAR_* lines are taken; other secrets in the same .env are never loaded
+        # only DIGIKEY_* / MOUSER_* / NEXAR_* / ELEMENT14_* lines are taken; other secrets in the same .env are never loaded
         # QOL: a missing ID or SECRET in the .env only shows up later as a KeyError in DigiKey(); check here
-        m = re.match(r"\s*((?:DIGIKEY|MOUSER|NEXAR)_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
+        m = re.match(r"\s*((?:DIGIKEY|MOUSER|NEXAR|ELEMENT14)_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
         if m and m.group(1) not in os.environ:
             os.environ[m.group(1)] = m.group(2).strip().strip('"').strip("'")
 
 
 # POST to DigiKey, JSON in/out (form-encoded for the token request); retries twice on 429 = rate limited
-def http(url, data=None, headers=None, form=False, vendor="DigiKey"):
+def http(url, data=None, headers=None, form=False, vendor="DigiKey", method="POST"):
     body = urllib.parse.urlencode(data).encode() if form else (json.dumps(data).encode() if data is not None else None)
-    req = urllib.request.Request(url, data=body, headers=headers or {}, method="POST")
+    req = urllib.request.Request(url, data=body, headers=headers or {}, method=method)
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
@@ -100,7 +102,8 @@ def http(url, data=None, headers=None, form=False, vendor="DigiKey"):
                 continue
             msg = e.read().decode("utf-8", "replace")[:300]
             # never let the credentials reach the screen or a log through an error message
-            for k in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY", "NEXAR_CLIENT_ID", "NEXAR_CLIENT_SECRET"):
+            for k in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY", "NEXAR_CLIENT_ID", "NEXAR_CLIENT_SECRET",
+                      "ELEMENT14_API_KEY"):
                 if os.environ.get(k):
                     msg = msg.replace(os.environ[k], "<redacted>")
             raise RuntimeError(f"{vendor} HTTP {e.code}: {msg}")
@@ -291,6 +294,40 @@ def nexar_lookup_cli(mpns, qty, budget):
             print(f"| {part['mpn']} | " + " | ".join(str(x) for x in r[1:]) + " |")
         if not rows:
             print(f"| {part['mpn']} | no authorized offers | | | | | |")
+
+
+# element14 / Newark / Farnell Product Search API (REST, GET, key in the query string)
+E14_URL = "https://api.element14.com/catalog/products"
+
+
+def element14_lookup_cli(mpns, qty):
+    key = os.environ.get("ELEMENT14_API_KEY")
+    if not key:
+        sys.exit("No ELEMENT14_API_KEY: add it to the .env (see --env)")
+    store = os.environ.get("ELEMENT14_STORE") or "www.newark.com"
+    print(f"element14 lookup {time.strftime('%Y-%m-%d')} ({store}), price at qty {qty}:")
+    print("| MPN | Manufacturer | SKU | stock | $ @qty | datasheet |")
+    print("|---|---|---|---|---|---|")
+    for i, m in enumerate(mpns):
+        if i:
+            time.sleep(0.6)   # basic key: 2 calls / second
+        q = {"term": f"manuPartNum:{m}", "storeInfo.id": store, "resultsSettings.offset": 0,
+             "resultsSettings.numberOfResults": 5, "resultsSettings.responseGroup": "large",
+             "callInfo.responseDataFormat": "json", "callInfo.apiKey": key}
+        r = http(E14_URL + "?" + urllib.parse.urlencode(q), None, {"Accept": "application/json"},
+                 vendor="element14", method="GET")
+        prods = (r.get("manufacturerPartNumberSearchReturn") or {}).get("products") or []
+        hits = [p for p in prods if (p.get("translatedManufacturerPartNumber") or "").upper() == m.upper()] or prods[:1]
+        if not hits:
+            print(f"| {m} | -- | not found | | | |")
+            continue
+        for p in hits[:3]:
+            stock = (p.get("stock") or {}).get("level", p.get("inv", ""))
+            brk = [b for b in p.get("prices") or [] if (b.get("from") or 0) <= qty]
+            pr = max(brk, key=lambda b: b.get("from") or 0)["cost"] if brk else None
+            ds = ((p.get("datasheets") or [{}])[0]).get("url", "")
+            print(f"| {p.get('translatedManufacturerPartNumber', m)} | {p.get('brandName') or p.get('vendorName') or ''} | "
+                  f"{p.get('sku', '')} | {stock} | {'' if pr is None else f'{pr:.2f}'} | {ds} |")
 
 
 # Step 3 helpers: parametric rules
@@ -503,9 +540,13 @@ def main():
     ap.add_argument("--nexar-lookup", nargs="+", metavar="MPN", help="all authorized sellers via Nexar (quota-guarded)")
     ap.add_argument("--nexar-budget", type=int, default=80, help="stop before the local Nexar usage count passes this")
     ap.add_argument("--nexar-check", action="store_true", help="Nexar login test only (uses no part quota)")
+    ap.add_argument("--element14-lookup", nargs="+", metavar="MPN", help="element14 / Newark / Farnell stock and price")
     a = ap.parse_args()
     # Step 1
     load_env(a.env)
+    if a.element14_lookup:
+        element14_lookup_cli(a.element14_lookup, a.qty)
+        return
     if a.nexar_check:
         Nexar()
         print("Nexar login OK (token issued; no parts queried, no quota used)")
