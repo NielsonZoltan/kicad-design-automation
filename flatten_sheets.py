@@ -35,7 +35,7 @@ Copied from Series-Infra tools/flatten_sheets.py (7e154ee) and generalized for t
 """
 import argparse, json, re
 from pathlib import Path
-from hwboard import load
+from hwboard import load, assert_closed
 
 GRID = 1.27                     # KiCad's schematic grid, mm (50 mil); pins must stay on it
 # every coordinate in the file: (at x y ...), (xy x y), (start x y), (end x y), (center ...), (mid ...)
@@ -178,6 +178,7 @@ def main():
 
     # Step 6: write the root, delete the sub-sheet files, trim the project's sheet list (.kicad_pro is JSON)
     # TODO: no ~*.lck check before writing and deleting sheet files
+    assert_closed(root_path)          # refuse while KiCad has the project open
     root_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
     for _, path, _ in sheets:
         path.unlink()

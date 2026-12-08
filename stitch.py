@@ -43,6 +43,7 @@ the board's rules instead of hard-coded).
 import subprocess, sys
 import pcbnew
 from hwpcb import setup, opt, fixed_refs, rules
+from hwboard import assert_closed
 
 # ---------------------------------------------------------------------------------------------------------------
 # Settings
@@ -77,6 +78,7 @@ if old:                                     # after deletes pcbnew's iterators c
         b.Remove(g)
         for it in items:
             b.Delete(it)
+    assert_closed(PCB)          # refuse while KiCad has the project open
     b.Save(str(PCB))
     if "--remove" in args:
         print("GND_STITCH removed; refill the pours (B) in the PCB editor")
@@ -165,5 +167,6 @@ while y <= Y1 - R:
 # Step 4: refill the pours and save
 # ---------------------------------------------------------------------------------------------------------------
 pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+assert_closed(PCB)          # refuse while KiCad has the project open
 b.Save(str(PCB))
 print(f"{added} GND stitching vias added (pitch {PITCH} mm), group GND_STITCH")

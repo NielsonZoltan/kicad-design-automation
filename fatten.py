@@ -94,7 +94,7 @@ import pcbnew
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
-from hwboard import load          # noqa: E402  (board.toml loader)
+from hwboard import load          # noqa: E402  (board.toml loader), assert_closed
 import route_geom as RG          # noqa: E402
 import proximity_check as PX     # noqa: E402
 
@@ -796,6 +796,7 @@ def child(a, C):
         b, log = plan(Path(a.inp), C, pro, set(json.loads(Path(a.skip_w).read_text())), set(json.loads(Path(a.skip_m).read_text())),
                       a.max, not a.no_push, a.mode, a.signal_width, a.spread_vias, not a.no_keepout)
         pcbnew.ZONE_FILLER(b).Fill(b.Zones())          # refill, so the result opens / checks with current pours
+        assert_closed(a.out)          # refuse while KiCad has the project open
         b.Save(a.out)
         Path(a.out + ".json").write_text(json.dumps(log), encoding="utf-8")
     elif a.child == "why":

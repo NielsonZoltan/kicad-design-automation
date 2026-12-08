@@ -43,6 +43,7 @@ refuses to write while KiCad holds a lock file in the sheet's folder. Same bytes
 """
 import argparse, re, sys
 from pathlib import Path
+from hwboard import assert_closed
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -133,6 +134,7 @@ def main():
     locks = sorted(p.name for p in path.parent.glob("~*.lck"))
     if locks:
         sys.exit(f"KiCad has this project open ({', '.join(locks)}): close it, then rerun. Nothing written.")
+    assert_closed(path)          # refuse while KiCad has the project open
     path.write_text(new, encoding="utf-8", newline="")
 
 

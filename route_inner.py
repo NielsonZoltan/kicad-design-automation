@@ -39,6 +39,7 @@ import json, os, re, subprocess
 from pathlib import Path
 import pcbnew
 from hwpcb import setup, opt, fixed_refs
+from hwboard import assert_closed
 
 # ---------------------------------------------------------------------------------------------------------------
 # Settings
@@ -183,6 +184,7 @@ def main():
         z.SetZoneName(name)
         b.Add(z)
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    assert_closed(PCB)          # refuse while KiCad has the project open
     b.Save(str(PCB))
     print("saved", PCB)
 

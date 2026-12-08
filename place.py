@@ -67,6 +67,7 @@ Generalized from Series-Infra tools/place.py (cf05a56; synced to 7e154ee).
 import math, random
 import pcbnew
 from hwpcb import setup, opt, fixed_refs, matcher, outline, expand_refs, bare
+from hwboard import assert_closed
 
 # ---------------------------------------------------------------------------------------------------------------
 # Settings: command line + board.toml [pcb] / [pcb.place]
@@ -440,6 +441,7 @@ def main():
     if "--place" in args:
         place(b)
     print(f"ratsnest after: {ratsnest(b):.0f} mm")
+    assert_closed(PCB)          # refuse while KiCad has the project open
     b.Save(str(PCB))
 
 

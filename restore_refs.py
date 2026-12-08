@@ -35,7 +35,7 @@ import re, subprocess, sys, tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from hwboard import KICAD_CLI, load
+from hwboard import KICAD_CLI, load, assert_closed
 
 
 # -----------------------------------------------------------------------------------------------------------------
@@ -156,6 +156,7 @@ def main():
         # pass 2: placeholder -> new ref
         for s, k in tmp.items():
             t = t.replace(k, changed[s])
+        assert_closed(p)          # refuse while KiCad has the project open
         p.write_text(t, encoding="utf-8", newline="\n")
         print("written:", sch)
 

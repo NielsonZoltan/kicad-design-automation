@@ -52,7 +52,7 @@ The RED legend line says "leaves the board" instead of "on an edge pad".
 """
 import csv, re, sys, uuid
 from pathlib import Path
-from hwboard import load
+from hwboard import load, assert_closed
 
 # KiCad colour strings: "R G B alpha"
 COLOUR = {"RED":"132 0 0 1", "BLUE": "0 90 220 1", "MAGENTA": "200 0 200 1", "GREEN": "0 160 0 1",
@@ -232,6 +232,7 @@ def main():
         # Step 2e: write (KiCad's LF line endings) and report
         dst = (out / sheet.name) if out else sheet
         # TODO: no ~*.lck check before writing over the sheet
+        assert_closed(dst)          # refuse while KiCad has the project open
         dst.write_text(text, encoding="utf-8", newline="\n")
         print(f"{sheet.name}{mode}: " + "; ".join(f"{c} {len(v)} net(s): {', '.join(sorted(v))}" for c, v in sorted(tally.items())))
 

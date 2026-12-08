@@ -15,11 +15,14 @@ HOW TO RUN (from a board repo; the tool lives in the Series-Infra submodule)
 
 PSEUDOCODE
   0. Read the doc (nets, NC pins, parts table) and the sheet; self-check the pin maths against existing labels.
-Three steps, each touching only what has to change; everything else on the sheet stays where the engineer put it.
+Steps that touch only what has to change; everything else on the sheet stays where the engineer put it.
 1. --swap REF=Lib:Name: give every unit of REF a new library symbol (e.g. a different package of the same MCU), at the
    same position. Labels and no-connect flags on the old pins are removed first; the pins are re-labelled in step 3.
    Value and Footprint follow the doc's parts table.
 2. Prune: symbols whose reference is no longer in the doc are removed, with the labels and flags on their pins.
+2b. Add (2026-12-07): parts in the doc's parts tables that aren't on the sheet are drawn (every unit, as
+   gen_sheet_from_plaintext draws them) into a dashed "NEW PARTS" box right of everything else; step 3 labels their
+   pins. Drag them into place and delete the box. --no-add skips it.
 3. Sync every pin with the doc: a netted pin gets a global label of its net (replacing a no-connect flag or a label of
    another name); a pin the doc lists as NC gets a no-connect flag (replacing a label). Pins reached by a wire are left
    alone (netlist_diff checks them).
@@ -29,15 +32,18 @@ Three steps, each touching only what has to change; everything else on the sheet
 RULES
 Steps 1 and 2 refuse to remove a wire end: wired pins need a person. The pin maths is checked against the existing
 labels first, as in tools/nc_to_labels.py. Afterwards: tools/color_labels.py, tools/netlist_diff.py, ERC.
-Close the schematic in KiCad first (check for ~*.lck); commit before and after. First used for Board-M-STM32N6's
+Close the schematic in KiCad first: the tool refuses to write while a ~*.lck exists (hwboard.assert_closed); commit before and after. First used for Board-M-STM32N6's
 VFBGA178 branch (2026-11-17).
 """
 import argparse, re, uuid
 from collections import defaultdict
 from pathlib import Path
 from flatten_sheets import parse, dump, uq
+import datetime
+import gen_sheet_from_plaintext as gen
 from gen_sheet_from_plaintext import pins_of
 from nc_to_labels import read_doc, child, place
+from hwboard import assert_closed
 
 # a point rounded to 0.01 mm, so float noise can't stop two coordinates matching
 R2 = lambda x, y: (round(float(x), 2), round(float(y), 2))
@@ -79,6 +85,7 @@ def main():
     ap.add_argument("--swap", action="append", default=[], help="REF=Lib:Name (repeatable)")
     ap.add_argument("--symlib", help="symbol library file holding the --swap symbols")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-add", action="store_true", help="don't add parts the doc has but the sheet doesn't (step 2b)")
     a = ap.parse_args()
     # Step 0: the doc (nets, NC pins, parts) and the sheet
     net_of, nc_doc = read_doc(a.doc)
@@ -166,6 +173,56 @@ def main():
     root[:] = [c for c in root if not (isinstance(c, list) and (id(c) in drop_ids or
                (c[0] in ("global_label", "label", "no_connect") and R2(*child(c, "at")[1:3]) in drop_pts)))]
 
+    # 2b. add parts the doc has but the sheet doesn't (2026-12-07): each unit is drawn exactly as
+    #     gen_sheet_from_plaintext.py draws it, stacked in a dashed "NEW PARTS" box to the right of everything on the
+    #     sheet, so nothing the engineer arranged moves. Step 3 then gives their pins labels / no-connects; the engineer
+    #     drags them into place. --no-add skips this.
+    on_sheet = {ref_of(c) for c in root if isinstance(c, list) and c[0] == "symbol"}
+    new_refs = [r for r in parts if not r.startswith("#") and r not in on_sheet]
+    if new_refs and not a.no_add:
+        gen.LIB_PATHS.update(gen.project_libs(a.sch))
+        sheet_uuid = uq(child(root, "uuid")[1])
+        project = Path(a.sch).stem
+        xs = [float(child(c, "at")[1]) for c in root if isinstance(c, list) and child(c, "at") is not None]
+        xs += [float(child(c, "end")[1]) for c in root if isinstance(c, list) and c[0] == "rectangle"]
+        X0 = (round((max(xs, default=0) + 30) / 2.54)) * 2.54
+        Y, top = 38.1, 38.1
+        have = {uq(sd[1]) for sd in libsec[1:]}
+        new_nodes = []
+        for r in new_refs:
+            val, sym, fp = parts[r]
+            lib, name = sym.split(":", 1)
+            if sym not in have:
+                flat = gen.flattened(lib, name)
+                flat[1] = f'"{sym}"'
+                libsec.append(parse(gen.dump(flat)))
+                have.add(sym)
+            units = pins_of(next(sd for sd in libsec[1:] if uq(sd[1]) == sym))
+            for u in (sorted(k for k in units if k > 0) or [1]):
+                pts = units.get(0, []) + units.get(u, [])
+                ys = [p[2] for p in pts] or [0]
+                Y += max(ys) + 5.08                      # room above the unit
+                Ysn = round(Y / 2.54) * 2.54
+                dnp = "yes" if r in DNP_REFS else "no"
+                fld = lambda k, v, dy, hide=False: (f'(property "{k}" "{v}" (at {X0 + 15.24:g} {Ysn + dy:g} 0)' +
+                                                     (' (hide yes)' if hide else '') + ' (effects (font (size 1.27 1.27)) (justify left)))')
+                txt = (f'(symbol (lib_id "{sym}") (at {X0:g} {Ysn:g} 0) (unit {u}) (exclude_from_sim no) (in_bom yes) '
+                       f'(on_board yes) (dnp {dnp}) (uuid "{uuid.uuid4()}") ' + fld("Reference", r, -1.27) + " " +
+                       fld("Value", val, 1.27) + " " + fld("Footprint", fp, 0, True) + " " + fld("Datasheet", "", 0, True) +
+                       f' (instances (project "{project}" (path "/{sheet_uuid}" (reference "{r}") (unit {u})))))')
+                new_nodes.append(parse(txt)[0] if isinstance(parse(txt)[0], list) and parse(txt)[0][0] == "symbol" else parse(txt))
+                Y = Ysn - min(ys) + 5.08                 # room below
+                log.append(f"added {r} unit {u} ({val}) in the NEW PARTS box")
+        frame = parse(f'(rectangle (start {X0 - 10.16:g} {top - 7.62:g}) (end {X0 + 50.8:g} {Y + 5.08:g}) '
+                      f'(stroke (width 0.254) (type dash)) (fill (type none)) (uuid "{uuid.uuid4()}"))')
+        title = parse(f'(text "NEW PARTS (sync_sheet {datetime.date.today()}): drag into place, then delete this box" '
+                      f'(exclude_from_sim no) (at {X0 - 10.16:g} {top - 8.89:g} 0) (effects (font (size 2 2) bold) '
+                      f'(justify left bottom)) (uuid "{uuid.uuid4()}"))')
+        first = lambda n: n[0] if (isinstance(n, list) and n and isinstance(n[0], list)) else n
+        ins = next(k for k, c in enumerate(root) if isinstance(c, list) and c[0] == "sheet_instances")
+        root[ins:ins] = [first(n) for n in new_nodes] + [first(frame), first(title)]
+        libs = lib_pins()
+
     # 3. sync pins with the doc
     syms = [c for c in root if isinstance(c, list) and c[0] == "symbol"]
     # what sits at each point now: labels (any number) and no-connect flags
@@ -241,11 +298,11 @@ def main():
     if a.dry_run:
         return
     # Step 5: re-serialise; new items go just before (sheet_instances ...)
-    # TODO: no ~*.lck check before writing (the docstring says close KiCad, but nothing enforces it)
     body = [dump(c) for c in root if isinstance(c, list)]
     head = [c for c in root if not isinstance(c, list)]
     i = next(k for k, b in enumerate(body) if b.startswith("(sheet_instances"))
     body[i:i] = add
+    assert_closed(a.sch)          # refuse while KiCad has the project open
     Path(a.sch).write_text("(" + " ".join(head) + "\n" + "\n".join(body) + "\n)\n", encoding="utf-8", newline="\n")
     print("written: run color_labels.py, netlist_diff.py and ERC")
 

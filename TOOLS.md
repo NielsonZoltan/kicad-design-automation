@@ -2,6 +2,14 @@
 
 Every board tool reads its settings from `hardware/<BOARD>/board.toml` through `hwboard.py`: pass `--board hardware/<BOARD>`, set `HW_BOARD`, or run from the board folder. Run with KiCad's Python (`"C:\Program Files\KiCad\10.0\bin\python.exe"`) or any Python >= 3.11.
 
+**2026-12-07: KiCad-open guard + sync_sheet adds parts.** Every tool that writes a `.kicad_sch` / `.kicad_pcb`
+(gen_sheet_from_plaintext, sync_sheet, flatten_sheets, color_labels, label_style, nc_to_labels, edge_labels,
+restore_refs, fatten, fanout, place, stitch, route_inner, sync_footprints, pcb_from_netlist, panel) now calls
+`hwboard.assert_closed()` first and refuses while a `~*.lck` exists next to the file (`HW_IGNORE_LOCK=1` overrides).
+Run: unit check (clean dir passes, lock refuses, override passes). `sync_sheet.py` gained step 2b: parts in the doc
+that aren't on the sheet are drawn into a dashed "NEW PARTS" box beside the layout and labelled by step 3; run on a
+copy of a flattened 400-part sheet with one added part: netlist_diff 0, ERC 0.
+
 ## Schematic, BOM and library tools
 
 Generalized from Series-Infra `tools/` (cf05a56), synced to Series-Infra `tools/` (7e154ee) on 2026-11-24 by a 3-way merge

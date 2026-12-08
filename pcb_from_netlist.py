@@ -50,7 +50,7 @@ step for BGA ICs).
 import subprocess, sys, tempfile, xml.etree.ElementTree as ET
 from pathlib import Path
 import pcbnew
-from hwboard import KICAD_CLI, STOCK_FP
+from hwboard import KICAD_CLI, STOCK_FP, assert_closed
 from hwpcb import setup, opt, expand_refs, keep_edge_setting, board_size
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -288,6 +288,7 @@ def main():
     # ---------------------------------------------------------------------------------------------------------------
     # Step 6: save, then project rules
     # ---------------------------------------------------------------------------------------------------------------
+    assert_closed(PCB)          # refuse while KiCad has the project open
     b.Save(str(PCB))
     pro = PCB.with_suffix(".kicad_pro")
     if EDGE_CLR is not None:

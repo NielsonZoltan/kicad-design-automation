@@ -66,6 +66,7 @@ local-label net names, rules from the board instead of hard-coded numbers).
 import math
 import pcbnew
 from hwpcb import setup, opt, fixed_refs, bare, rules
+from hwboard import assert_closed
 
 # ---------------------------------------------------------------------------------------------------------------
 # Settings: board rules, board.toml, command line
@@ -498,6 +499,7 @@ def main():
     # ---------------------------------------------------------------------------------------------------------------
     # Step 4: save and report
     # ---------------------------------------------------------------------------------------------------------------
+    assert_closed(PCB)          # refuse while KiCad has the project open
     b.Save(str(PCB))
     print(f"fan-out: {joins} top joins, {nvia} vias")
     print(f"  no via found for {len(fails)} groups: {fails}" if fails else "  every group has its via")

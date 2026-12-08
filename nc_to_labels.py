@@ -35,6 +35,7 @@ from collections import defaultdict
 from pathlib import Path
 from flatten_sheets import parse, dump, uq
 from gen_sheet_from_plaintext import pins_of
+from hwboard import assert_closed
 
 
 # -----------------------------------------------------------------------------------------------------------------
@@ -164,6 +165,7 @@ def main():
     body = [k for k in kept if k.startswith("(")]
     i = next(n for n, k in enumerate(body) if k.startswith("(sheet_instances"))
     body[i:i] = add
+    assert_closed(a.sch)          # refuse while KiCad has the project open
     Path(a.sch).write_text("(" + " ".join(head) + "\n" + "\n".join(body) + "\n)\n", encoding="utf-8", newline="\n")
     print("written: run color_labels.py, netlist_diff.py and ERC")
 

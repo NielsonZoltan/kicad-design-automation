@@ -48,7 +48,7 @@ import re
 import sys
 from pathlib import Path
 import pcbnew
-from hwboard import load
+from hwboard import load, assert_closed
 
 # ---------------------------------------------------------------------------------------------------------------
 # Settings
@@ -192,6 +192,7 @@ for i, line in enumerate(legend):                                  # last line n
 if DRY:
     print("\n".join(report))
 else:
+    assert_closed(OUT)          # refuse while KiCad has the project open
     b.Save(str(OUT))
 print(f"{n} castellation labels on {LAYER}, group EDGE_LABELS{' (dry run, not saved)' if DRY else ''}; "
       f"left off at the corners: {', '.join(skipped)}")

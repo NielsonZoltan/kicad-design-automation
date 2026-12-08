@@ -32,6 +32,7 @@ import re, subprocess, sys, tempfile, xml.etree.ElementTree as ET
 from pathlib import Path
 import pcbnew
 from hwpcb import setup
+from hwboard import assert_closed
 
 # ---------------------------------------------------------------------------------------------------------------
 # Settings
@@ -134,5 +135,6 @@ for f in list(b.GetFootprints()):
 # Step 5: save
 # ---------------------------------------------------------------------------------------------------------------
 if not DRY and (n or relinked):
+    assert_closed(PCB)          # refuse while KiCad has the project open
     b.Save(str(PCB))
 print(f"{n} footprint(s) {'to swap' if DRY else 'swapped'}")

@@ -48,7 +48,7 @@ Generalized from Series-Infra tools/panel.py (cf05a56; docstring and comments sy
 """
 import math, shutil, subprocess, sys
 import pcbnew
-from hwboard import STOCK_FP
+from hwboard import STOCK_FP, assert_closed
 from hwpcb import setup
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -76,6 +76,7 @@ V = lambda x, y: pcbnew.VECTOR2I(mm(x), mm(y))    # (x mm, y mm) -> KiCad point
 if "--fill" in args:                    # second pass in a fresh process (pcbnew's iterators misbehave after deletes)
     b = pcbnew.LoadBoard(str(OUT))
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    assert_closed(OUT)          # refuse while KiCad has the project open
     b.Save(str(OUT))
     sys.exit()
 
@@ -216,6 +217,7 @@ for n, (x, y) in enumerate([(F0 + r, G0 + FID_IN), (F1 - r, G0 + FID_IN), (F0 + 
 # ---------------------------------------------------------------------------------------------------------------
 # Step 7: save, fill in a fresh process, report
 # ---------------------------------------------------------------------------------------------------------------
+assert_closed(OUT)          # refuse while KiCad has the project open
 b.Save(str(OUT))
 subprocess.run([sys.executable, __file__, "--fill"] + sys.argv[1:], check=True)
 print(f"panel {F1 - F0:.1f} x {G1 - G0:.1f} mm -> {OUT}; tabs meet each edge for {a:.2f} mm from the corner; "

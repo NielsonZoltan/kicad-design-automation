@@ -123,3 +123,17 @@ def load(args=None):
     else:
         sys.exit("which board? pass --board <folder or board.toml>, set HW_BOARD, or run from a folder with a board.toml")
     return Board(find(spec)), args
+
+
+def assert_closed(path):
+    """Refuse to write a KiCad file while KiCad has its project open.
+
+    KiCad keeps a ~<file>.lck next to every file it has open. If a tool writes the file anyway, KiCad's next save
+    silently overwrites the tool's changes (happened 2026-12-07). Set HW_IGNORE_LOCK=1 to override.
+    """
+    import os
+    p = Path(path).resolve()
+    locks = sorted(p.parent.glob("~*.lck"))
+    if locks and not os.environ.get("HW_IGNORE_LOCK"):
+        raise SystemExit(f"refusing to write {p.name}: KiCad has this project open ({', '.join(l.name for l in locks)}). "
+                         "Save and close KiCad first (HW_IGNORE_LOCK=1 overrides).")

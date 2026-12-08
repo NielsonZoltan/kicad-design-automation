@@ -49,7 +49,7 @@ in_bom no; both now come from board.toml. Generator name nz_gen_sheet -> hw_gen_
 import re, sys, uuid, copy
 from collections import defaultdict
 from pathlib import Path
-from hwboard import STOCK_SYM as STOCK, load
+from hwboard import STOCK_SYM as STOCK, load, assert_closed
 
 # symbol placement grid, mm (100 mil); pins land on KiCad's 1.27 mm grid
 GRID = 2.54
@@ -391,6 +391,7 @@ def main():
     body = "\n".join([head, "(lib_symbols"] + [dump(s, 1) for s in cache.values()] + [")"] + items +
                      ['(sheet_instances (path "/" (page "1")))', ")"])
     # TODO: no ~*.lck check before overwriting the sheet (KiCad open on it would clobber this, or be clobbered)
+    assert_closed(out_sch)          # refuse while KiCad has the project open
     Path(out_sch).write_text(body + "\n", encoding="utf-8", newline="\n")
     print(f"{len(placements)} placements, {sum(1 for i in items if i.startswith('(global_label'))} labels, "
           f"{len(nc)} no-connects -> {out_sch} ({paper}, rows to y={y_end:.0f} mm); "
