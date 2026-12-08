@@ -14,6 +14,10 @@ HOW TO RUN (from the project root)
   --pages  max 50-result pages per keyword (default 6; DigiKey caps at 6, i.e. 300 results per search)
   --mouser N     also look up the top N passing MPNs on Mouser (stock, price at qty, Mouser P/N); default 0 = off
   python tools/part_search.py --mouser-lookup MPN [MPN ...]   Mouser stock / price for parts DigiKey doesn't list
+  python tools/part_search.py --nexar-lookup MPN [MPN ...]    every authorized distributor's stock / price / lead time
+         (Nexar = Octopart API). Quota-guarded: 1 matched part per MPN, results cached per day outside the repo
+         (~/.cache/part_search/nexar.json), a local usage counter, and a hard stop at --nexar-budget (default 80).
+  python tools/part_search.py --nexar-check   log in only (no parts matched, no quota used)
 
   Credentials: DIGIKEY_CLIENT_ID / DIGIKEY_CLIENT_SECRET (and MOUSER_API_KEY for the Mouser options) from the
   environment, else from a .env file (--env, or $DIGIKEY_ENV_FILE). Values are never printed. Standard library only.
@@ -66,7 +70,8 @@ DEFAULT_ENV = pathlib.Path(os.environ.get("DIGIKEY_ENV_FILE")
 # ---------------------------------------------------------------- credentials and HTTP
 def load_env(path):
     # already set in the environment: nothing to read
-    if os.environ.get("DIGIKEY_CLIENT_ID") and os.environ.get("DIGIKEY_CLIENT_SECRET") and os.environ.get("MOUSER_API_KEY"):
+    if os.environ.get("DIGIKEY_CLIENT_ID") and os.environ.get("DIGIKEY_CLIENT_SECRET") and os.environ.get("MOUSER_API_KEY") \
+            and os.environ.get("NEXAR_CLIENT_ID"):
         return
     p = pathlib.Path(path)
     if not p.exists():
@@ -74,9 +79,9 @@ def load_env(path):
             return   # DigiKey set in the environment, no .env for the optional Mouser key: fine
         sys.exit(f"No DigiKey credentials: set DIGIKEY_CLIENT_ID/SECRET or point --env at a .env ({p} not found)")
     for line in p.read_text(encoding="utf-8").splitlines():
-        # only DIGIKEY_* / MOUSER_* lines are taken; other secrets in the same .env are never loaded
+        # only DIGIKEY_* / MOUSER_* / NEXAR_* lines are taken; other secrets in the same .env are never loaded
         # QOL: a missing ID or SECRET in the .env only shows up later as a KeyError in DigiKey(); check here
-        m = re.match(r"\s*((?:DIGIKEY|MOUSER)_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
+        m = re.match(r"\s*((?:DIGIKEY|MOUSER|NEXAR)_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
         if m and m.group(1) not in os.environ:
             os.environ[m.group(1)] = m.group(2).strip().strip('"').strip("'")
 
@@ -95,7 +100,7 @@ def http(url, data=None, headers=None, form=False, vendor="DigiKey"):
                 continue
             msg = e.read().decode("utf-8", "replace")[:300]
             # never let the credentials reach the screen or a log through an error message
-            for k in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY"):
+            for k in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY", "NEXAR_CLIENT_ID", "NEXAR_CLIENT_SECRET"):
                 if os.environ.get(k):
                     msg = msg.replace(os.environ[k], "<redacted>")
             raise RuntimeError(f"{vendor} HTTP {e.code}: {msg}")
@@ -221,6 +226,71 @@ def mouser_lookup_cli(mpns, qty):
         pr = mouser_price(p, qty)
         print(f"| {m} | {p.get('Manufacturer', '')} | {p.get('MouserPartNumber', '')} | {mouser_stock(p)} | "
               f"{'' if pr is None else f'{pr:.2f}'} | {p.get('LifecycleStatus') or ''} | {p.get('DataSheetUrl', '')} |")
+
+
+# Nexar (Octopart) lookup: GraphQL, quota-guarded (free evaluation apps have a small lifetime part limit)
+NEXAR_TOKEN_URL = "https://identity.nexar.com/connect/token"
+NEXAR_URL = "https://api.nexar.com/graphql"
+NEXAR_CACHE = pathlib.Path(os.environ.get("PART_SEARCH_CACHE") or pathlib.Path.home() / ".cache" / "part_search") / "nexar.json"
+NEXAR_QUERY = """query ($q: String!) {
+  supSearchMpn(q: $q, country: "US", limit: 1) {
+    results { part { mpn manufacturer { name } totalAvail
+      sellers(authorizedOnly: true) { company { name }
+        offers { sku inventoryLevel moq factoryLeadDays prices { quantity price currency } } } } } } }"""
+
+
+class Nexar:
+    def __init__(self):
+        cid, sec = os.environ.get("NEXAR_CLIENT_ID"), os.environ.get("NEXAR_CLIENT_SECRET")
+        if not (cid and sec):
+            sys.exit("No NEXAR_CLIENT_ID / NEXAR_CLIENT_SECRET: add them to the .env (see --env)")
+        tok = http(NEXAR_TOKEN_URL, {"grant_type": "client_credentials", "client_id": cid, "client_secret": sec,
+                                     "scope": "supply.domain"},
+                   {"Content-Type": "application/x-www-form-urlencoded"}, form=True, vendor="Nexar")
+        self.headers = {"Authorization": f"Bearer {tok['access_token']}", "Content-Type": "application/json"}
+
+    def query(self, mpn):
+        r = http(NEXAR_URL, {"query": NEXAR_QUERY, "variables": {"q": mpn}}, self.headers, vendor="Nexar")
+        if r.get("errors"):
+            raise RuntimeError(f"Nexar: {[e.get('message') for e in r['errors']][:2]}")
+        res = ((r.get("data") or {}).get("supSearchMpn") or {}).get("results") or []
+        return res[0]["part"] if res else None
+
+
+def nexar_lookup_cli(mpns, qty, budget):
+    cache = json.loads(NEXAR_CACHE.read_text(encoding="utf-8")) if NEXAR_CACHE.exists() else {"used": 0, "parts": {}}
+    today = time.strftime("%Y-%m-%d")
+    todo = [m for m in mpns if cache["parts"].get(m.upper(), {}).get("date") != today]
+    if cache["used"] + len(todo) > budget:
+        sys.exit(f"Nexar budget: {cache['used']} used + {len(todo)} new > --nexar-budget {budget}. Nothing queried.")
+    nx = Nexar() if todo else None
+    for m in todo:
+        part = nx.query(m)
+        cache["used"] += 1   # counted as one matched part, found or not (conservative)
+        cache["parts"][m.upper()] = {"date": today, "part": part}
+        NEXAR_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        NEXAR_CACHE.write_text(json.dumps(cache, indent=1), encoding="utf-8")
+    print(f"Nexar lookup {today} (authorized sellers, price at qty {qty}); quota used so far: {cache['used']} "
+          f"(local count; {len(todo)} new this run, {len(mpns) - len(todo)} from today's cache)")
+    print("| MPN | seller | SKU | stock | MOQ | $ @qty | factory lead (days) |")
+    print("|---|---|---|---|---|---|---|")
+    for m in mpns:
+        part = cache["parts"][m.upper()]["part"]
+        if not part:
+            print(f"| {m} | not found | | | | | |")
+            continue
+        rows = []
+        for sl in part.get("sellers") or []:
+            for o in sl.get("offers") or []:
+                brk = [b for b in o.get("prices") or [] if b.get("quantity", 0) <= qty and b.get("currency") == "USD"]
+                pr = max(brk, key=lambda b: b["quantity"])["price"] if brk else None
+                rows.append((-(o.get("inventoryLevel") or 0), sl["company"]["name"], o.get("sku") or "",
+                             o.get("inventoryLevel") or 0, o.get("moq") or "", "" if pr is None else f"{pr:.2f}",
+                             o.get("factoryLeadDays") or ""))
+        for r in sorted(rows)[:8]:
+            print(f"| {part['mpn']} | " + " | ".join(str(x) for x in r[1:]) + " |")
+        if not rows:
+            print(f"| {part['mpn']} | no authorized offers | | | | | |")
 
 
 # Step 3 helpers: parametric rules
@@ -429,15 +499,25 @@ def main():
     ap.add_argument("--params", action="store_true", help="print the parameter names and sample values found, then stop")
     ap.add_argument("--mouser", type=int, default=0, metavar="N", help="Mouser stock / price for the top N passing MPNs")
     ap.add_argument("--mouser-lookup", nargs="+", metavar="MPN", help="Mouser stock / price for these MPNs, then stop")
-    ap.add_argument("--qty", type=int, default=10, help="price quantity for --mouser-lookup (default 10)")
+    ap.add_argument("--qty", type=int, default=10, help="price quantity for --mouser-lookup / --nexar-lookup (default 10)")
+    ap.add_argument("--nexar-lookup", nargs="+", metavar="MPN", help="all authorized sellers via Nexar (quota-guarded)")
+    ap.add_argument("--nexar-budget", type=int, default=80, help="stop before the local Nexar usage count passes this")
+    ap.add_argument("--nexar-check", action="store_true", help="Nexar login test only (uses no part quota)")
     a = ap.parse_args()
     # Step 1
     load_env(a.env)
+    if a.nexar_check:
+        Nexar()
+        print("Nexar login OK (token issued; no parts queried, no quota used)")
+        return
+    if a.nexar_lookup:
+        nexar_lookup_cli(a.nexar_lookup, a.qty, a.nexar_budget)
+        return
     if a.mouser_lookup:
         mouser_lookup_cli(a.mouser_lookup, a.qty)
         return
     if not a.criteria:
-        ap.error("criteria file (or folder with --all) is required unless --mouser-lookup is given")
+        ap.error("criteria file (or folder with --all) is required unless a --*-lookup / --nexar-check is given")
     ms = Mouser() if a.mouser else None
     dk = DigiKey()
     target = pathlib.Path(a.criteria)
