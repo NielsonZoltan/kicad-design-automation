@@ -12,9 +12,12 @@ HOW TO RUN (from the project root)
   python tools/part_search.py <folder> --all     run every *.toml in the folder and write SUMMARY.md
   python tools/part_search.py <criteria.toml> --params   print the parameter names/sample values found, then stop
   --pages  max 50-result pages per keyword (default 6; DigiKey caps at 6, i.e. 300 results per search)
+  --mouser N     also look up the top N passing MPNs on Mouser (stock, price at qty, Mouser P/N); default 0 = off
+  python tools/part_search.py --mouser-lookup MPN [MPN ...]   Mouser stock / price for parts DigiKey doesn't list
 
-  Credentials: DIGIKEY_CLIENT_ID / DIGIKEY_CLIENT_SECRET from the environment, else from a .env file (--env, or
-  $DIGIKEY_ENV_FILE). Values are never printed. Standard library only.
+  Credentials: DIGIKEY_CLIENT_ID / DIGIKEY_CLIENT_SECRET (and MOUSER_API_KEY for the Mouser options) from the
+  environment, else from a .env file (--env, or $DIGIKEY_ENV_FILE). Values are never printed. Standard library only.
+  Mouser's API has little parametric data, so Mouser is a stock / price cross-check, not a second parametric search.
   (Never paste the .env contents anywhere; error messages from DigiKey have the ID/secret redacted.)
 
 PSEUDOCODE
@@ -26,6 +29,8 @@ PSEUDOCODE
   4. Score the rest by [prefer] rules; sort: have-list first, then score, then unit price, then stock.
   5. Write <stem>_results.csv and <stem>_results.md (top 40 rows + the hand-check notes).
   6. With --all: run step 2-5 for every criteria file and write a SUMMARY.md with the top 3 of each.
+  7. With --mouser N: batch the top N MPNs (10 per call, ~2 s apart: Mouser allows 30 calls / min) through Mouser's
+     part-number search and add mouser_stock / mouser_price / mouser_pn columns.
 
 Criteria file (see hardware/<BOARD>/parts/*.toml):
     keywords = "SPI NOR flash"          # DigiKey keyword search (broad on purpose; the rules below narrow it)
@@ -61,21 +66,23 @@ DEFAULT_ENV = pathlib.Path(os.environ.get("DIGIKEY_ENV_FILE")
 # ---------------------------------------------------------------- credentials and HTTP
 def load_env(path):
     # already set in the environment: nothing to read
-    if os.environ.get("DIGIKEY_CLIENT_ID") and os.environ.get("DIGIKEY_CLIENT_SECRET"):
+    if os.environ.get("DIGIKEY_CLIENT_ID") and os.environ.get("DIGIKEY_CLIENT_SECRET") and os.environ.get("MOUSER_API_KEY"):
         return
     p = pathlib.Path(path)
     if not p.exists():
+        if os.environ.get("DIGIKEY_CLIENT_ID") and os.environ.get("DIGIKEY_CLIENT_SECRET"):
+            return   # DigiKey set in the environment, no .env for the optional Mouser key: fine
         sys.exit(f"No DigiKey credentials: set DIGIKEY_CLIENT_ID/SECRET or point --env at a .env ({p} not found)")
     for line in p.read_text(encoding="utf-8").splitlines():
-        # only DIGIKEY_* lines are taken; other secrets in the same .env are never loaded
+        # only DIGIKEY_* / MOUSER_* lines are taken; other secrets in the same .env are never loaded
         # QOL: a missing ID or SECRET in the .env only shows up later as a KeyError in DigiKey(); check here
-        m = re.match(r"\s*(DIGIKEY_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
+        m = re.match(r"\s*((?:DIGIKEY|MOUSER)_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
         if m and m.group(1) not in os.environ:
             os.environ[m.group(1)] = m.group(2).strip().strip('"').strip("'")
 
 
 # POST to DigiKey, JSON in/out (form-encoded for the token request); retries twice on 429 = rate limited
-def http(url, data=None, headers=None, form=False):
+def http(url, data=None, headers=None, form=False, vendor="DigiKey"):
     body = urllib.parse.urlencode(data).encode() if form else (json.dumps(data).encode() if data is not None else None)
     req = urllib.request.Request(url, data=body, headers=headers or {}, method="POST")
     for attempt in range(3):
@@ -88,10 +95,10 @@ def http(url, data=None, headers=None, form=False):
                 continue
             msg = e.read().decode("utf-8", "replace")[:300]
             # never let the credentials reach the screen or a log through an error message
-            for k in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET"):
+            for k in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY"):
                 if os.environ.get(k):
                     msg = msg.replace(os.environ[k], "<redacted>")
-            raise RuntimeError(f"DigiKey HTTP {e.code}: {msg}")
+            raise RuntimeError(f"{vendor} HTTP {e.code}: {msg}")
 
 
 # one logged-in API session: gets the token once, then counts the search calls (DigiKey has a daily quota)
@@ -134,6 +141,86 @@ class DigiKey:
             if (page + 1) * 50 >= total:
                 break
         return out, total, in_stock
+
+
+# Step 7: Mouser stock / price cross-check (part-number search, 10 MPNs per call)
+MOUSER_URL = "https://api.mouser.com/api/v1/search/partnumber"
+
+
+class Mouser:
+    def __init__(self):
+        key = os.environ.get("MOUSER_API_KEY")
+        if not key:
+            sys.exit("No MOUSER_API_KEY: add it to the .env (see --env) or the environment")
+        self.url = MOUSER_URL + "?" + urllib.parse.urlencode({"apiKey": key})
+        self.calls, self.last = 0, 0.0
+
+    def lookup(self, mpns):
+        """{MPN upper: best exact match part dict} for up to 10 MPNs per call."""
+        out = {}
+        for i in range(0, len(mpns), 10):
+            batch = mpns[i:i + 10]
+            wait = 2.1 - (time.time() - self.last)   # Mouser: 30 calls / minute
+            if wait > 0:
+                time.sleep(wait)
+            body = {"SearchByPartRequest": {"mouserPartNumber": "|".join(batch), "partSearchOptions": "Exact"}}
+            r = http(self.url, body, {"Content-Type": "application/json", "Accept": "application/json"}, vendor="Mouser")
+            self.last, self.calls = time.time(), self.calls + 1
+            if r.get("Errors"):
+                raise RuntimeError(f"Mouser: {r['Errors'][:2]}")
+            for part in (r.get("SearchResults") or {}).get("Parts") or []:
+                k = (part.get("ManufacturerPartNumber") or "").upper()
+                # several Mouser listings per MPN (reel / cut tape): keep the one with most stock
+                if k in [m.upper() for m in batch] and mouser_stock(part) >= mouser_stock(out.get(k, {})):
+                    out[k] = part
+        return out
+
+
+def mouser_stock(part):
+    txt = str(part.get("AvailabilityInStock") or part.get("Availability") or "0")
+    m = re.search(r"[\d,]+", txt)
+    return int(m.group(0).replace(",", "")) if m else 0
+
+
+def mouser_price(part, qty):
+    """Price at qty from Mouser's breaks (largest break <= qty); None if no break fits."""
+    best = None
+    for b in part.get("PriceBreaks") or []:
+        try:
+            q, pr = int(b["Quantity"]), float(re.sub(r"[^\d.]", "", b["Price"]))
+        except (KeyError, ValueError):
+            continue
+        if q <= qty and (best is None or q > best[0]):
+            best = (q, pr)
+    return best[1] if best else None
+
+
+def mouser_columns(rows, ms, qty, n):
+    hits = ms.lookup([r["MPN"] for r in rows[:n]])
+    for r in rows[:n]:
+        part = hits.get(r["MPN"].upper())
+        r["mouser_stock"] = mouser_stock(part) if part else ""
+        pr = mouser_price(part, qty) if part else None
+        r["mouser_price"] = f"{pr:.2f}" if pr is not None else ""
+        r["mouser_pn"] = (part or {}).get("MouserPartNumber", "")
+    for r in rows[n:]:
+        r.update(mouser_stock="", mouser_price="", mouser_pn="")
+
+
+def mouser_lookup_cli(mpns, qty):
+    ms = Mouser()
+    hits = ms.lookup(mpns)
+    print(f"Mouser part-number lookup {time.strftime('%Y-%m-%d')}, price at qty {qty}:")
+    print("| MPN | Manufacturer | Mouser P/N | stock | $ @qty | lifecycle | datasheet |")
+    print("|---|---|---|---|---|---|---|")
+    for m in mpns:
+        p = hits.get(m.upper())
+        if not p:
+            print(f"| {m} | -- | not found | | | | |")
+            continue
+        pr = mouser_price(p, qty)
+        print(f"| {m} | {p.get('Manufacturer', '')} | {p.get('MouserPartNumber', '')} | {mouser_stock(p)} | "
+              f"{'' if pr is None else f'{pr:.2f}'} | {p.get('LifecycleStatus') or ''} | {p.get('DataSheetUrl', '')} |")
 
 
 # Step 3 helpers: parametric rules
@@ -250,7 +337,7 @@ def cache_params(prods):
 
 
 # OPTIMIZE: --all re-runs identical keyword searches across criteria files; cache responses per keyword per run
-def run(crit_path, dk, have, pages, show_params=False, quiet=False):
+def run(crit_path, dk, have, pages, show_params=False, quiet=False, ms=None, mouser_n=0):
     """One criteria file -> <stem>_results.csv/.md. Returns (title, rows, n_rejected, notes) for the batch summary."""
     C = tomllib.loads(crit_path.read_text(encoding="utf-8"))
     qty = int(C.get("qty", 10))
@@ -300,6 +387,9 @@ def run(crit_path, dk, have, pages, show_params=False, quiet=False):
                      **{k: P.get(k, "") for k in C.get("show", [])}, "datasheet": p.get("DatasheetUrl", "")})
     # have-list first, then highest score, cheapest, most stock
     rows.sort(key=lambda r: (not r["have"], -r["score"], r["unit_price"], -r["stock"]))
+    # Step 7: Mouser cross-check on the top rows
+    if ms and mouser_n and rows:
+        mouser_columns(rows, ms, qty, mouser_n)
 
     # Step 5: results next to the criteria file
     stem = crit_path.with_suffix("")
@@ -307,10 +397,12 @@ def run(crit_path, dk, have, pages, show_params=False, quiet=False):
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["MPN"])
         w.writeheader()
         w.writerows(rows)
-    cols = ["MPN", "Manufacturer", "unit_price", "stock", "score", "package"] + C.get("show", [])
+    cols = ["MPN", "Manufacturer", "unit_price", "stock"] + (["mouser_price", "mouser_stock"] if ms and mouser_n else []) \
+        + ["score", "package"] + C.get("show", [])
     md = [f"# {C.get('title', crit_path.stem)}: DigiKey search {time.strftime('%Y-%m-%d')}", "",
           f"Build qty {qty}. Searched: " + "; ".join(f"\"{k}\" ({n} pulled of {t}{', in-stock filter' if s else ''})"
-                                                    for k, t, n, s in totals) + f". API calls: {dk.calls - calls0}.", "",
+                                                    for k, t, n, s in totals) + f". API calls: {dk.calls - calls0}"
+          + (f"; Mouser cross-check on the top {mouser_n} (price at qty {qty})" if ms and mouser_n else "") + ".", "",
           f"**{len(rows)} pass** every must-rule; rejected by first failing rule: "
           + ", ".join(f"{k} {v}" for k, v in sorted(rejected.items(), key=lambda x: -x[1])), "",
           "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
@@ -329,15 +421,24 @@ def run(crit_path, dk, have, pages, show_params=False, quiet=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("criteria", help="a criteria .toml, or with --all a folder of them")
+    ap.add_argument("criteria", nargs="?", help="a criteria .toml, or with --all a folder of them")
     ap.add_argument("--all", action="store_true", help="run every *.toml in the folder and write SUMMARY.md")
     ap.add_argument("--env", default=os.environ.get("DIGIKEY_ENV_FILE", str(DEFAULT_ENV)))
     ap.add_argument("--have", help="CSV with an MPN column (default: series_have.csv next to the criteria, if present)")
     ap.add_argument("--pages", type=int, default=6, help="max 50-result pages per keyword (DigiKey caps at 6)")
     ap.add_argument("--params", action="store_true", help="print the parameter names and sample values found, then stop")
+    ap.add_argument("--mouser", type=int, default=0, metavar="N", help="Mouser stock / price for the top N passing MPNs")
+    ap.add_argument("--mouser-lookup", nargs="+", metavar="MPN", help="Mouser stock / price for these MPNs, then stop")
+    ap.add_argument("--qty", type=int, default=10, help="price quantity for --mouser-lookup (default 10)")
     a = ap.parse_args()
     # Step 1
     load_env(a.env)
+    if a.mouser_lookup:
+        mouser_lookup_cli(a.mouser_lookup, a.qty)
+        return
+    if not a.criteria:
+        ap.error("criteria file (or folder with --all) is required unless --mouser-lookup is given")
+    ms = Mouser() if a.mouser else None
     dk = DigiKey()
     target = pathlib.Path(a.criteria)
     folder = target if a.all else target.parent
@@ -345,7 +446,7 @@ def main():
     have = load_have(a.have or (default_have if default_have.exists() else None))
     # one file: steps 2-5 and done
     if not a.all:
-        run(target, dk, have, a.pages, a.params)
+        run(target, dk, have, a.pages, a.params, ms=ms, mouser_n=a.mouser)
         return
     # Step 6: --all, every *.toml in the folder
     md = [f"# Part searches: summary {time.strftime('%Y-%m-%d')}", "",
@@ -354,7 +455,7 @@ def main():
     for crit in sorted(folder.glob("*.toml")):
         print(f"... {crit.name}", flush=True)
         try:
-            title, rows, nrej, notes = run(crit, dk, have, a.pages, quiet=True)
+            title, rows, nrej, notes = run(crit, dk, have, a.pages, quiet=True, ms=ms, mouser_n=a.mouser)
         except Exception as e:   # one bad criteria file must not stop the batch
             md += [f"## {crit.stem}", "", f"**Failed:** {e}", ""]
             continue
