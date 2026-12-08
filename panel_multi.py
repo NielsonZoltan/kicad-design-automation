@@ -60,6 +60,46 @@ def dup(x):
     return c.Cast() if hasattr(c, "Cast") else c
 
 
+def sexprs(text):
+    """Top-level (...) blocks of a .kicad_dru, quotes respected."""
+    out, depth, start, q = [], 0, None, False
+    for i, ch in enumerate(text):
+        if ch == '"' and text[i - 1] != "\\":
+            q = not q
+        elif not q and ch == "(":
+            depth += 1
+            start = i if depth == 1 else start
+        elif not q and ch == ")":
+            depth -= 1
+            if depth == 0:
+                out.append(text[start:i + 1])
+    return out
+
+
+def scoped_rules(n, pcb):
+    """Board n's own rules for the panel's .kicad_dru, limited to its nets (prefixed B<n>/):
+    its custom rules (condition AND-ed with the net match) and its board-setup copper-to-edge minimum."""
+    import json, re
+    scope = f"A.NetName == 'B{n}/*'"
+    out = [f"\n# ---- board {n} ({pcb.name}): its own rules, scoped to its nets (panel_multi.py) ----"]
+    pro = pcb.with_suffix(".kicad_pro")
+    if pro.exists():
+        rules = json.loads(pro.read_text(encoding="utf-8")).get("board", {}).get("design_settings", {}).get("rules", {})
+        if "min_copper_edge_clearance" in rules:
+            out.append(f'(rule "B{n} board setup: copper to edge"\n  (constraint edge_clearance (min {rules["min_copper_edge_clearance"]}mm))\n  (condition "{scope}"))')
+    dru = pcb.with_suffix(".kicad_dru")
+    for r in sexprs(dru.read_text(encoding="utf-8")) if dru.exists() else []:
+        if not r.startswith("(rule"):
+            continue
+        r = re.sub(r'^\(rule\s+"([^"]*)"', lambda m: f'(rule "B{n} {m[1]}"', r, count=1)
+        if "(condition" in r:
+            r = re.sub(r'\(condition\s+"((?:[^"\\]|\\.)*)"\)', lambda m: f'(condition "({m[1]}) && {scope}")', r, count=1)
+        else:
+            r = r[:-1].rstrip() + f'\n  (condition "{scope}"))'
+        out.append(r)
+    return "\n".join(out) + "\n"
+
+
 def outline(b):
     """Edge.Cuts bounding box from the segment end points (not the line-width-inflated box)."""
     e = [d for d in b.GetDrawings() if d.GetLayer() == pcbnew.Edge_Cuts]
@@ -272,6 +312,26 @@ try:
     for ext in (".kicad_pro", ".kicad_dru"):
         if BOARDS[0]["pcb"].with_suffix(ext).exists():
             shutil.copyfile(BOARDS[0]["pcb"].with_suffix(ext), OUT.with_suffix(ext))
+    # Panel DRC runs on the first board's rules; give every other board its own rules back, scoped to its nets
+    # Board-setup minimums are hard floors (custom rules can't go below them): lower the panel's copper-to-edge floor
+    # to the loosest board's, then give the first board its own value back as a rule on its (unprefixed) nets.
+    import json
+    edge = lambda p: (json.loads(p.with_suffix(".kicad_pro").read_text(encoding="utf-8")).get("board", {})
+                      .get("design_settings", {}).get("rules", {}).get("min_copper_edge_clearance")
+                      if p.with_suffix(".kicad_pro").exists() else None)
+    edges = [e for e in (edge(bd["pcb"]) for bd in BOARDS) if e is not None]
+    dru = OUT.with_suffix(".kicad_dru")
+    text = dru.read_text(encoding="utf-8") if dru.exists() else "(version 1)\n"
+    if edges and edge(BOARDS[0]["pcb"]) is not None and min(edges) < edge(BOARDS[0]["pcb"]):
+        pj = json.loads(OUT.with_suffix(".kicad_pro").read_text(encoding="utf-8"))
+        pj["board"]["design_settings"]["rules"]["min_copper_edge_clearance"] = min(edges)
+        OUT.with_suffix(".kicad_pro").write_text(json.dumps(pj, indent=2), encoding="utf-8")
+        text += (f"\n# ---- board 1 ({BOARDS[0]['pcb'].name}): board-setup copper to edge, restored (panel floor lowered "
+                 f"to {min(edges)} for the other boards) ----\n(rule \"B1 board setup: copper to edge\"\n"
+                 f"  (constraint edge_clearance (min {edge(BOARDS[0]['pcb'])}mm))\n  (condition \"A.NetName != 'B*/*'\"))\n")
+    for n, bd in enumerate(BOARDS[1:], 2):
+        text += scoped_rules(n, bd["pcb"])
+    dru.write_text(text, encoding="utf-8")
 finally:
     for t in tmp:
         shutil.rmtree(t.parent, ignore_errors=True)
