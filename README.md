@@ -118,7 +118,7 @@ git submodule update --init --recursive
 | [`stitch.py`](stitch.py) | Extra GND vias between pours wherever one fits. | `hwpcb` | kicad | 0.1.0 |
 | [`fiducials.py`](fiducials.py) | Three fiducials, each nearest its corner where it clears copper. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`panel.py`](panel.py) | 1 x 1 panel: frame, tabs with mouse bites, tooling holes, rail fiducials. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
-| [`panel_multi.py`](panel_multi.py) | Panel of different boards side by side, mouse-bite tabs, one frame and stencil. | `hwboard` (optional) | kicad | 0.1.0 |
+| [`panel_multi.py`](panel_multi.py) | Panel of different boards: framed row, or frameless stack joined by edge tabs; mouse bites, one stencil. | `hwboard` (optional) | kicad | 0.1.0 |
 | [`current_check.py`](current_check.py) | Power-track current capacity (IPC-2221B), DC solve per net, IR drop, via capacity. Needs: fab profiles from <project>/fab/ or --inner-oz/--outer-oz. | `hwboard`, `hwpcb` | kicad, numpy | 0.1.0 |
 | [`sync_footprints.py`](sync_footprints.py) | Swaps PCB footprints to the schematic's in place (position, nets, links kept). | `hwpcb` | kicad | 0.1.0 |
 | [`edge_labels.py`](edge_labels.py) | Net-name silkscreen labels for castellated / edge pads, corners resolved, legend optional. | `hwboard` | kicad | 0.1.0 |
