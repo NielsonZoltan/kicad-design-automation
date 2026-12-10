@@ -437,9 +437,17 @@ def cache_params(prods):
         for k, v in params(p).items():
             if k not in ("Category", "Manufacturer"):
                 by_cat[leaf][k].add(str(v))
+    # $DIGIKEY_PARAMS_MIRROR: extra folders (os.pathsep-separated, e.g. OneDrive) that get the same merge
+    mirrors = [pathlib.Path(m) for m in os.environ.get("DIGIKEY_PARAMS_MIRROR", "").split(os.pathsep) if m.strip()]
     for leaf, d in by_cat.items():
-        merge_params_file(cache / (re.sub(r"[^A-Za-z0-9]+", "_", leaf).strip("_") + ".json"), leaf, d)
-    print(f"cached {len(by_cat)} categories -> {cache}")
+        name = re.sub(r"[^A-Za-z0-9]+", "_", leaf).strip("_") + ".json"
+        for folder in [cache, *mirrors]:
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                merge_params_file(folder / name, leaf, d)
+            except OSError as e:
+                print(f"  param cache write failed in {folder}: {e}", file=sys.stderr)
+    print(f"cached {len(by_cat)} categories -> {cache}" + (f" (+{len(mirrors)} mirror)" if mirrors else ""))
 
 
 def params_cache_dir():
