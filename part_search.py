@@ -427,20 +427,45 @@ def cache_params(prods):
                 samples[k].add(v)
     for k, n in names.most_common():
         print(f"{n:4d}  {k}: {' | '.join(sorted(map(str, samples[k])))[:150]}")
-    # cache in <repo>/lib/digikey_params/<leaf category>.json: up to 12 sample values per parameter
-    cache = pathlib.Path(__file__).resolve().parents[1] / "lib" / "digikey_params"
+    # cache: <leaf category>.json, up to 12 sample values per parameter, merged with what is already there.
+    # $DIGIKEY_PARAMS_CACHE points every repo at one shared folder; unset -> <repo>/lib/digikey_params
+    cache = params_cache_dir()
     cache.mkdir(parents=True, exist_ok=True)
     by_cat = defaultdict(lambda: defaultdict(set))
     for p in prods:
         leaf = (walk_category(p.get("Category") or {}) or ["unknown"])[-1]
         for k, v in params(p).items():
-            if k not in ("Category", "Manufacturer") and len(by_cat[leaf][k]) < 12:
+            if k not in ("Category", "Manufacturer"):
                 by_cat[leaf][k].add(str(v))
     for leaf, d in by_cat.items():
-        f = cache / (re.sub(r"[^A-Za-z0-9]+", "_", leaf).strip("_") + ".json")
-        f.write_text(json.dumps({"category": leaf, "updated": time.strftime("%Y-%m-%d"),
-                                 "parameters": {k: sorted(v) for k, v in sorted(d.items())}}, indent=1), encoding="utf-8")
+        merge_params_file(cache / (re.sub(r"[^A-Za-z0-9]+", "_", leaf).strip("_") + ".json"), leaf, d)
     print(f"cached {len(by_cat)} categories -> {cache}")
+
+
+def params_cache_dir():
+    env = os.environ.get("DIGIKEY_PARAMS_CACHE")
+    return pathlib.Path(env) if env else pathlib.Path(__file__).resolve().parents[1] / "lib" / "digikey_params"
+
+
+def merge_params_file(f, leaf, new, cap=12):
+    """Union new {param: values} into cache file f; existing samples kept first, then new ones up to cap."""
+    old = {}
+    if f.exists():
+        try:
+            old = json.loads(f.read_text(encoding="utf-8")).get("parameters", {})
+        except (ValueError, OSError):
+            old = {}
+    out = {}
+    for k in sorted(set(old) | set(new)):
+        vals = list(dict.fromkeys(map(str, old.get(k, []))))
+        for v in sorted(new.get(k, ())):
+            if len(vals) >= cap:
+                break
+            if v not in vals:
+                vals.append(v)
+        out[k] = sorted(vals)
+    f.write_text(json.dumps({"category": leaf, "updated": time.strftime("%Y-%m-%d"), "parameters": out},
+                            indent=1), encoding="utf-8")
 
 
 # OPTIMIZE: --all re-runs identical keyword searches across criteria files; cache responses per keyword per run
