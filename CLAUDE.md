@@ -3,7 +3,7 @@
 ## What this is
 - Public (GPL-3.0-or-later) Python CLI tools that automate and verify KiCad PCB design; the tools behind ai-hardware-design-template. Details: README.md, per-tool status in TOOLS.md.
 - Owner who approves changes: <!-- TODO -->
-- CUI: <!-- TODO owner: none, or what must not leave the repo --> Public repo: see "Never in a public tool" in CONTRIBUTING.md.
+- CUI: none. Public repo: see "Never in a public tool" in CONTRIBUTING.md.
 
 ## Where things are
 - `<tool>.py` at the root: one file per tool. Shared helpers: `hwboard.py`, `hwpcb.py`, `pcb_grid.py`, `route_geom.py`.
