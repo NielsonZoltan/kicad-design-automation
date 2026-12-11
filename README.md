@@ -66,7 +66,6 @@ git submodule update --init --recursive
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
 | [`impedance.py`](impedance.py) *(experimental)* | 2D field-solver trace impedance (single / differential, stripline / microstrip, coplanar pour), --target width. Limits: no etch trapezoid or solder mask yet. | – | numpy, scipy | 0.1.0 |
-| [`fetch_datasheet.py`](fetch_datasheet.py) | Datasheet URL or PDF to a citable text cache (page markers, md5 header) plus an optional copy into the datasheet store. | – | pdftotext or pymupdf | 0.1.0 |
 | [`pdf2md.py`](pdf2md.py) | Datasheet PDF to searchable Markdown with one heading per page, so every hit is citable. | – | pymupdf | 0.1.0 |
 | [`img2silk_svg.py`](img2silk_svg.py) | Logo bitmap to filled silkscreen SVG. | – | numpy, pillow | 0.1.0 |
 | [`doc_edit.py`](doc_edit.py) | Exact, all-or-nothing doc edits from a TOML spec (keeps line endings). | – | – | 0.1.0 |
@@ -79,6 +78,7 @@ git submodule update --init --recursive
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
 | [`part_search.py`](part_search.py) | Parametric DigiKey search from TOML must/prefer criteria: price at build qty, stock, lifecycle. Needs: DigiKey API credentials (env or .env file). | – | – | 0.1.0 |
+| [`fetch_datasheet.py`](fetch_datasheet.py) *(experimental)* | Download a datasheet PDF once and keep a searchable text copy with page markers. Needs: pdftotext (Poppler) on PATH, or PyMuPDF as the fallback. | – | pymupdf | 0.1.0 |
 | [`bom_check.py`](bom_check.py) | BOM vs DigiKey: stock for N boards, lifecycle, price, package vs footprint; DigiKey list upload. Needs: DigiKey API credentials (env or .env file). | `part_search` | – | 0.1.0 |
 
 ### Schematic: plaintext schematic as the connectivity source of truth
@@ -88,8 +88,8 @@ git submodule update --init --recursive
 | [`netlist_diff.py`](netlist_diff.py) | KiCad netlist vs the plaintext schematic, pin for pin (splits, shorts, strays). | `hwboard` | – | 0.1.0 |
 | [`label_style.py`](label_style.py) | Final label pass: global labels coloured by net group, shaped by direction from the main chip, plus a colour key. | `hwboard` | – | 0.1.0 |
 | [`gen_sheet_from_plaintext.py`](gen_sheet_from_plaintext.py) | Writes a whole KiCad sheet from a plaintext-schematic section. | `hwboard` | – | 0.1.0 |
-| [`sync_sheet.py`](sync_sheet.py) | Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP). | `flatten_sheets`, `gen_sheet_from_plaintext`, `nc_to_labels` | – | 0.1.0 |
-| [`nc_to_labels.py`](nc_to_labels.py) | Newly netted pins that show as no-connect get a label. | `flatten_sheets`, `gen_sheet_from_plaintext` | – | 0.1.0 |
+| [`sync_sheet.py`](sync_sheet.py) | Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP). | `flatten_sheets`, `gen_sheet_from_plaintext`, `hwboard`, `nc_to_labels` | – | 0.1.0 |
+| [`nc_to_labels.py`](nc_to_labels.py) | Newly netted pins that show as no-connect get a label. | `flatten_sheets`, `gen_sheet_from_plaintext`, `hwboard` | – | 0.1.0 |
 | [`restore_refs.py`](restore_refs.py) | Restores reference designators after a copy-paste re-annotation. | `hwboard` | – | 0.1.0 |
 | [`flatten_sheets.py`](flatten_sheets.py) | Hierarchical sheets onto one page as framed boxes (same UUIDs and refs). | `hwboard` | – | 0.1.0 |
 | [`color_labels.py`](color_labels.py) | Colours net labels by where the net goes and adds the legend. | `hwboard` | – | 0.1.0 |
@@ -110,17 +110,17 @@ git submodule update --init --recursive
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
 | [`pcb_from_netlist.py`](pcb_from_netlist.py) | Board from the schematic: footprints, nets, outline, main IC centred, decoupling at its pins. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
-| [`place.py`](place.py) | Rough placement by annealing (ratsnest, Layout Guide pairs, groups). | `hwpcb` | kicad | 0.1.0 |
+| [`place.py`](place.py) | Rough placement by annealing (ratsnest, Layout Guide pairs, groups). | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`fixup_placement.py`](fixup_placement.py) | Priority-ordered placement fix-up of the critical parts. | `hwpcb` | kicad | 0.1.0 |
 | [`layout_score.py`](layout_score.py) | Pad-to-pad release-checklist distances: pass count and every miss. | `hwpcb` | kicad | 0.1.0 |
-| [`fanout.py`](fanout.py) | Same-net joins, vias per connection, GND stitching per pad, BGA dog-bones. | `hwpcb` | kicad | 0.1.0 |
-| [`route_inner.py`](route_inner.py) *(experimental)* | Freerouting on the inner layers (DSN out, SES back, pours refilled). Limits: Freerouting run and SES import not verified end to end. | `hwpcb` | kicad | 0.1.0 |
-| [`stitch.py`](stitch.py) | Extra GND vias between pours wherever one fits. | `hwpcb` | kicad | 0.1.0 |
+| [`fanout.py`](fanout.py) | Same-net joins, vias per connection, GND stitching per pad, BGA dog-bones. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
+| [`route_inner.py`](route_inner.py) *(experimental)* | Freerouting on the inner layers (DSN out, SES back, pours refilled). Limits: Freerouting run and SES import not verified end to end. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
+| [`stitch.py`](stitch.py) | Extra GND vias between pours wherever one fits. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`fiducials.py`](fiducials.py) | Three fiducials, each nearest its corner where it clears copper. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`panel.py`](panel.py) | 1 x 1 panel: frame, tabs with mouse bites, tooling holes, rail fiducials. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
-| [`panel_multi.py`](panel_multi.py) | Panel of different boards: framed row, or frameless stack joined by edge tabs; mouse bites, one stencil. | `hwboard` (optional) | kicad | 0.1.0 |
+| [`panel_multi.py`](panel_multi.py) *(experimental)* | Panel of different boards in one fab order: framed row or a frameless stack. | `hwboard` | kicad | 0.1.0 |
 | [`current_check.py`](current_check.py) | Power-track current capacity (IPC-2221B), DC solve per net, IR drop, via capacity. Needs: fab profiles from <project>/fab/ or --inner-oz/--outer-oz. | `hwboard`, `hwpcb` | kicad, numpy | 0.1.0 |
-| [`sync_footprints.py`](sync_footprints.py) | Swaps PCB footprints to the schematic's in place (position, nets, links kept). | `hwpcb` | kicad | 0.1.0 |
+| [`sync_footprints.py`](sync_footprints.py) | Swaps PCB footprints to the schematic's in place (position, nets, links kept). | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`edge_labels.py`](edge_labels.py) | Net-name silkscreen labels for castellated / edge pads, corners resolved, legend optional. | `hwboard` | kicad | 0.1.0 |
 
 ### Post-route checks, maps and copper widening (KiCad's Python)

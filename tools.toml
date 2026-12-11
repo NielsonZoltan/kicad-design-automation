@@ -96,6 +96,15 @@ uses = []
 requires = []
 needs = "DigiKey API credentials (env or .env file)"
 
+[tools.fetch_datasheet]
+group = "parts"
+version = "0.1.0"
+status = "experimental"
+summary = "Download a datasheet PDF once and keep a searchable text copy with page markers"
+uses = []
+requires = ["pymupdf"]
+needs = "pdftotext (Poppler) on PATH, or PyMuPDF as the fallback"
+
 [tools.bom_check]
 group = "parts"
 version = "0.1.0"
@@ -135,7 +144,7 @@ group = "schematic"
 version = "0.1.0"
 status = "stable"
 summary = "Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP)"
-uses = ["flatten_sheets", "gen_sheet_from_plaintext", "nc_to_labels"]
+uses = ["flatten_sheets", "gen_sheet_from_plaintext", "hwboard", "nc_to_labels"]
 requires = []
 
 [tools.nc_to_labels]
@@ -143,7 +152,7 @@ group = "schematic"
 version = "0.1.0"
 status = "stable"
 summary = "Newly netted pins that show as no-connect get a label"
-uses = ["flatten_sheets", "gen_sheet_from_plaintext"]
+uses = ["flatten_sheets", "gen_sheet_from_plaintext", "hwboard"]
 requires = []
 
 [tools.restore_refs]
@@ -208,7 +217,7 @@ group = "pcb"
 version = "0.1.0"
 status = "stable"
 summary = "Rough placement by annealing (ratsnest, Layout Guide pairs, groups)"
-uses = ["hwpcb"]
+uses = ["hwboard", "hwpcb"]
 requires = ["kicad"]
 
 [tools.fixup_placement]
@@ -232,7 +241,7 @@ group = "pcb"
 version = "0.1.0"
 status = "stable"
 summary = "Same-net joins, vias per connection, GND stitching per pad, BGA dog-bones"
-uses = ["hwpcb"]
+uses = ["hwboard", "hwpcb"]
 requires = ["kicad"]
 
 [tools.route_inner]
@@ -240,7 +249,7 @@ group = "pcb"
 version = "0.1.0"
 status = "experimental"
 summary = "Freerouting on the inner layers (DSN out, SES back, pours refilled)"
-uses = ["hwpcb"]
+uses = ["hwboard", "hwpcb"]
 requires = ["kicad"]
 limits = "Freerouting run and SES import not verified end to end"
 
@@ -249,7 +258,7 @@ group = "pcb"
 version = "0.1.0"
 status = "stable"
 summary = "Extra GND vias between pours wherever one fits"
-uses = ["hwpcb"]
+uses = ["hwboard", "hwpcb"]
 requires = ["kicad"]
 
 [tools.fiducials]
@@ -268,6 +277,14 @@ summary = "1 x 1 panel: frame, tabs with mouse bites, tooling holes, rail fiduci
 uses = ["hwboard", "hwpcb"]
 requires = ["kicad"]
 
+[tools.panel_multi]
+group = "pcb"
+version = "0.1.0"
+status = "experimental"
+summary = "Panel of different boards in one fab order: framed row or a frameless stack"
+uses = ["hwboard"]
+requires = ["kicad"]
+
 [tools.current_check]
 group = "pcb"
 version = "0.1.0"
@@ -282,7 +299,7 @@ group = "pcb"
 version = "0.1.0"
 status = "stable"
 summary = "Swaps PCB footprints to the schematic's in place (position, nets, links kept)"
-uses = ["hwpcb"]
+uses = ["hwboard", "hwpcb"]
 requires = ["kicad"]
 
 # ---- checks
