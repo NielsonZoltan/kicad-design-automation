@@ -21,6 +21,10 @@ HOW TO RUN (from the project root)
   python tools/part_search.py --element14-lookup MPN [MPN ...]  element14 / Newark / Farnell stock and price
          (ELEMENT14_API_KEY; store from ELEMENT14_STORE, default www.newark.com; basic key = 2 calls/s, 1,000/day)
 
+  python tools/part_search.py --future-lookup MPN [MPN ...]     Future Electronics stock / price / lead time / MOQ
+         (FUTURE_API_KEY, sent as x-orbweaver-licensekey; batch exact match, up to 300 MPNs per call;
+         Future says API pricing is not an official quote)
+
   Credentials: DIGIKEY_CLIENT_ID / DIGIKEY_CLIENT_SECRET (and MOUSER_API_KEY for the Mouser options) from the
   environment, else from a .env file (--env, or $DIGIKEY_ENV_FILE). Values are never printed. Standard library only.
   Mouser's API has little parametric data, so Mouser is a stock / price cross-check, not a second parametric search.
@@ -73,7 +77,7 @@ DEFAULT_ENV = pathlib.Path(os.environ.get("DIGIKEY_ENV_FILE")
 def load_env(path):
     # already set in the environment: nothing to read
     if os.environ.get("DIGIKEY_CLIENT_ID") and os.environ.get("DIGIKEY_CLIENT_SECRET") and os.environ.get("MOUSER_API_KEY") \
-            and os.environ.get("NEXAR_CLIENT_ID") and os.environ.get("ELEMENT14_API_KEY"):
+            and os.environ.get("NEXAR_CLIENT_ID") and os.environ.get("ELEMENT14_API_KEY") and os.environ.get("FUTURE_API_KEY"):
         return
     p = pathlib.Path(path)
     if not p.exists():
@@ -81,9 +85,9 @@ def load_env(path):
             return   # DigiKey set in the environment, no .env for the optional Mouser key: fine
         sys.exit(f"No DigiKey credentials: set DIGIKEY_CLIENT_ID/SECRET or point --env at a .env ({p} not found)")
     for line in p.read_text(encoding="utf-8").splitlines():
-        # only DIGIKEY_* / MOUSER_* / NEXAR_* / ELEMENT14_* lines are taken; other secrets in the same .env are never loaded
+        # only DIGIKEY_* / MOUSER_* / NEXAR_* / ELEMENT14_* / FUTURE_* lines are taken; other secrets in the same .env are never loaded
         # QOL: a missing ID or SECRET in the .env only shows up later as a KeyError in DigiKey(); check here
-        m = re.match(r"\s*((?:DIGIKEY|MOUSER|NEXAR|ELEMENT14)_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
+        m = re.match(r"\s*((?:DIGIKEY|MOUSER|NEXAR|ELEMENT14|FUTURE)_[A-Z_]+)\s*=\s*(.*?)\s*$", line)
         if m and m.group(1) not in os.environ:
             os.environ[m.group(1)] = m.group(2).strip().strip('"').strip("'")
 
@@ -103,7 +107,7 @@ def http(url, data=None, headers=None, form=False, vendor="DigiKey", method="POS
             msg = e.read().decode("utf-8", "replace")[:300]
             # never let the credentials reach the screen or a log through an error message
             for k in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY", "NEXAR_CLIENT_ID", "NEXAR_CLIENT_SECRET",
-                      "ELEMENT14_API_KEY"):
+                      "ELEMENT14_API_KEY", "FUTURE_API_KEY"):
                 if os.environ.get(k):
                     msg = msg.replace(os.environ[k], "<redacted>")
             raise RuntimeError(f"{vendor} HTTP {e.code}: {msg}")
@@ -328,6 +332,40 @@ def element14_lookup_cli(mpns, qty):
             ds = ((p.get("datasheets") or [{}])[0]).get("url", "")
             print(f"| {p.get('translatedManufacturerPartNumber', m)} | {p.get('brandName') or p.get('vendorName') or ''} | "
                   f"{p.get('sku', '')} | {stock} | {'' if pr is None else f'{pr:.2f}'} | {ds} |")
+
+
+# Future Electronics Product Information API (Orbweaver): batch exact-match lookup, key in a header
+FUTURE_URL = "https://api.futureelectronics.com/api/v1/pim-future/batch/lookup"
+
+
+def future_lookup_cli(mpns, qty):
+    key = os.environ.get("FUTURE_API_KEY")
+    if not key:
+        sys.exit("No FUTURE_API_KEY: add it to the .env (see --env)")
+    print(f"Future Electronics lookup {time.strftime('%Y-%m-%d')}, price at qty {qty} (API price, not a quote):")
+    print("| MPN | Manufacturer | Future P/N | stock | MOQ / mult | $ @qty | factory lead | datasheet |")
+    print("|---|---|---|---|---|---|---|---|")
+    hdr = {"x-orbweaver-licensekey": key, "Content-Type": "application/json", "Accept": "application/json"}
+    for i in range(0, len(mpns), 300):
+        r = http(FUTURE_URL, {"parts": mpns[i:i + 300]}, hdr, vendor="Future")
+        for e in r.get("lookup_parts") or []:
+            offers = e.get("offers") or []
+            if not offers:
+                print(f"| {e.get('part_number', '')} | -- | not found | | | | | |")
+            for o in offers[:3]:
+                pid, q = o.get("part_id") or {}, o.get("quantities") or {}
+                attrs = {a.get("name"): a.get("value") for a in o.get("part_attributes") or []}
+                brk = [b for b in o.get("pricing") or [] if (b.get("quantity_from") or 0) <= max(qty, 1)]
+                pr = max(brk, key=lambda b: b.get("quantity_from") or 0)["unit_price"] if brk else None
+                if pr is None and o.get("pricing"):   # qty below the first break: show that break
+                    b0 = min(o["pricing"], key=lambda b: b.get("quantity_from") or 0)
+                    pr = f"{b0['unit_price']} (@{b0.get('quantity_from')})"
+                ds = next((d.get("url", "") for d in o.get("documents") or [] if d.get("type") == "Datasheet"), "")
+                lead = f"{q.get('factory_leadtime') or ''} {q.get('factory_leadtime_units') or ''}".strip()
+                print(f"| {pid.get('mpn', e.get('part_number', ''))} | {attrs.get('manufacturerName', '')} | "
+                      f"{pid.get('seller_part_number', '')} | {q.get('quantity_available', '')} | "
+                      f"{q.get('quantity_minimum', '')} / {q.get('order_mult_qty', '')} | "
+                      f"{pr if isinstance(pr, str) or pr is None else f'{pr:.4g}'} | {lead} | {ds} |".replace("| None |", "|  |"))
 
 
 # Step 3 helpers: parametric rules
@@ -573,10 +611,14 @@ def main():
     ap.add_argument("--nexar-lookup", nargs="+", metavar="MPN", help="all authorized sellers via Nexar (quota-guarded)")
     ap.add_argument("--nexar-budget", type=int, default=80, help="stop before the local Nexar usage count passes this")
     ap.add_argument("--nexar-check", action="store_true", help="Nexar login test only (uses no part quota)")
+    ap.add_argument("--future-lookup", nargs="+", metavar="MPN", help="Future Electronics stock, price, lead time, MOQ")
     ap.add_argument("--element14-lookup", nargs="+", metavar="MPN", help="element14 / Newark / Farnell stock and price")
     a = ap.parse_args()
     # Step 1
     load_env(a.env)
+    if a.future_lookup:
+        future_lookup_cli(a.future_lookup, a.qty)
+        return
     if a.element14_lookup:
         element14_lookup_cli(a.element14_lookup, a.qty)
         return
