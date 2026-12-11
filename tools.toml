@@ -99,11 +99,11 @@ needs = "DigiKey API credentials (env or .env file)"
 [tools.fetch_datasheet]
 group = "parts"
 version = "0.1.0"
-status = "experimental"
-summary = "Download a datasheet PDF once and keep a searchable text copy with page markers"
+status = "stable"
+summary = "Datasheet URL or PDF to a citable text cache (page markers, md5 header) plus an optional copy into the datasheet store"
 uses = []
 requires = ["pymupdf"]
-needs = "pdftotext (Poppler) on PATH, or PyMuPDF as the fallback"
+needs = "pdftotext (Poppler) on PATH, or PyMuPDF"
 
 [tools.bom_check]
 group = "parts"
@@ -280,8 +280,8 @@ requires = ["kicad"]
 [tools.panel_multi]
 group = "pcb"
 version = "0.1.0"
-status = "experimental"
-summary = "Panel of different boards in one fab order: framed row or a frameless stack"
+status = "stable"
+summary = "Panel of different boards: framed row, or frameless stack joined by edge tabs; mouse bites, one stencil"
 uses = ["hwboard"]
 requires = ["kicad"]
 

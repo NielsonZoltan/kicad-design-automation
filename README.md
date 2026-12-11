@@ -78,7 +78,7 @@ git submodule update --init --recursive
 | Tool | What it does | Needs beside it | Requires | Version |
 |---|---|---|---|---|
 | [`part_search.py`](part_search.py) | Parametric DigiKey search from TOML must/prefer criteria: price at build qty, stock, lifecycle. Needs: DigiKey API credentials (env or .env file). | – | – | 0.1.0 |
-| [`fetch_datasheet.py`](fetch_datasheet.py) *(experimental)* | Download a datasheet PDF once and keep a searchable text copy with page markers. Needs: pdftotext (Poppler) on PATH, or PyMuPDF as the fallback. | – | pymupdf | 0.1.0 |
+| [`fetch_datasheet.py`](fetch_datasheet.py) | Datasheet URL or PDF to a citable text cache (page markers, md5 header) plus an optional copy into the datasheet store. Needs: pdftotext (Poppler) on PATH, or PyMuPDF. | – | pymupdf | 0.1.0 |
 | [`bom_check.py`](bom_check.py) | BOM vs DigiKey: stock for N boards, lifecycle, price, package vs footprint; DigiKey list upload. Needs: DigiKey API credentials (env or .env file). | `part_search` | – | 0.1.0 |
 
 ### Schematic: plaintext schematic as the connectivity source of truth
@@ -118,7 +118,7 @@ git submodule update --init --recursive
 | [`stitch.py`](stitch.py) | Extra GND vias between pours wherever one fits. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`fiducials.py`](fiducials.py) | Three fiducials, each nearest its corner where it clears copper. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`panel.py`](panel.py) | 1 x 1 panel: frame, tabs with mouse bites, tooling holes, rail fiducials. | `hwboard`, `hwpcb` | kicad | 0.1.0 |
-| [`panel_multi.py`](panel_multi.py) *(experimental)* | Panel of different boards in one fab order: framed row or a frameless stack. | `hwboard` | kicad | 0.1.0 |
+| [`panel_multi.py`](panel_multi.py) | Panel of different boards: framed row, or frameless stack joined by edge tabs; mouse bites, one stencil. | `hwboard` | kicad | 0.1.0 |
 | [`current_check.py`](current_check.py) | Power-track current capacity (IPC-2221B), DC solve per net, IR drop, via capacity. Needs: fab profiles from <project>/fab/ or --inner-oz/--outer-oz. | `hwboard`, `hwpcb` | kicad, numpy | 0.1.0 |
 | [`sync_footprints.py`](sync_footprints.py) | Swaps PCB footprints to the schematic's in place (position, nets, links kept). | `hwboard`, `hwpcb` | kicad | 0.1.0 |
 | [`edge_labels.py`](edge_labels.py) | Net-name silkscreen labels for castellated / edge pads, corners resolved, legend optional. | `hwboard` | kicad | 0.1.0 |
