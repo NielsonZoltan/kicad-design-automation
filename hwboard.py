@@ -25,7 +25,8 @@ RULES
   library that lives in another repo.
   [board] keys: name, kicad_name, main_ref (the main IC, default U1; `mcu_ref` accepted). [paths] keys: project (.),
   docs (docs), lib (the project library folder, default <repo>/lib), lib_name (symbol/footprint library nickname,
-  default "PROJ"). Scripts that need more read their own section and say which keys they expect.
+  default "PROJ"), lib_sym / lib_pretty (override <lib>/symbols/<lib_name>.kicad_sym and
+  <lib>/footprints/<lib_name>.pretty). Scripts that need more read their own section and say which keys they expect.
   Run with KiCad's Python (3.11+, has tomllib) or any Python >= 3.11.
 
 Generalized from Series-Infra tools/series_board.py (2026-11-13; docstring layout synced 2026-11-24).
@@ -72,8 +73,12 @@ class Board:
         self.docs = self.path(p.get("docs", "docs"))
         self.lib = self.path(p["lib"]) if "lib" in p else ROOT / "lib"
         self.lib_name = p.get("lib_name", "PROJ")
-        self.lib_sym = self.lib / "symbols" / f"{self.lib_name}.kicad_sym"
-        self.lib_pretty = self.lib / "footprints" / f"{self.lib_name}.pretty"
+        # lib_sym / lib_pretty override the template layout (<lib>/symbols, <lib>/footprints) for repos whose
+        # library sits elsewhere, e.g. lib/<name>.kicad_sym + lib/<name>.pretty side by side
+        self.lib_sym = (self.path(p["lib_sym"]) if "lib_sym" in p
+                        else self.lib / "symbols" / f"{self.lib_name}.kicad_sym")
+        self.lib_pretty = (self.path(p["lib_pretty"]) if "lib_pretty" in p
+                           else self.lib / "footprints" / f"{self.lib_name}.pretty")
 
     def path(self, rel):
         """A path from board.toml, resolved against the board.toml's folder."""
