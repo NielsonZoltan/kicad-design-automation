@@ -392,7 +392,13 @@ def main():
                      ['(sheet_instances (path "/" (page "1")))', ")"])
     # TODO: no ~*.lck check before overwriting the sheet (KiCad open on it would clobber this, or be clobbered)
     assert_closed(out_sch)          # refuse while KiCad has the project open
-    Path(out_sch).write_text(body + "\n", encoding="utf-8", newline="\n")
+    # Reference / Value at the body's top left for box symbols (2026-12-17; fields_top_left.py);
+    # two-pin parts keep the beside-the-body placement above
+    import fields_top_left
+    from flatten_sheets import parse as _parse, dump as _dump
+    _root = _parse(body)
+    fields_top_left.place_fields(_root)
+    Path(out_sch).write_text(_dump(_root) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(placements)} placements, {sum(1 for i in items if i.startswith('(global_label'))} labels, "
           f"{len(nc)} no-connects -> {out_sch} ({paper}, rows to y={y_end:.0f} mm); "
           f"{sum(1 for r, _, _, _, u, _ in placements if (r, u) in keep_uuid)} symbols kept their UUIDs")

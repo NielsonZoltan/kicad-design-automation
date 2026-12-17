@@ -136,7 +136,7 @@ group = "schematic"
 version = "0.1.0"
 status = "stable"
 summary = "Writes a whole KiCad sheet from a plaintext-schematic section"
-uses = ["hwboard"]
+uses = ["fields_top_left", "flatten_sheets", "hwboard"]
 requires = []
 
 [tools.sync_sheet]
@@ -144,7 +144,15 @@ group = "schematic"
 version = "0.1.0"
 status = "stable"
 summary = "Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP)"
-uses = ["flatten_sheets", "gen_sheet_from_plaintext", "hwboard", "nc_to_labels"]
+uses = ["fields_top_left", "flatten_sheets", "gen_sheet_from_plaintext", "hwboard", "nc_to_labels"]
+requires = []
+
+[tools.fields_top_left]
+group = "schematic"
+version = "0.1.0"
+status = "stable"
+summary = "Puts box symbols' Reference / Value at the body's top left (rotated / mirrored ones listed for a person)"
+uses = ["flatten_sheets", "nc_to_labels"]
 requires = []
 
 [tools.nc_to_labels]

@@ -87,8 +87,9 @@ git submodule update --init --recursive
 |---|---|---|---|---|
 | [`netlist_diff.py`](netlist_diff.py) | KiCad netlist vs the plaintext schematic, pin for pin (splits, shorts, strays). | `hwboard` | – | 0.1.0 |
 | [`label_style.py`](label_style.py) | Final label pass: global labels coloured by net group, shaped by direction from the main chip, plus a colour key. | `hwboard` | – | 0.1.0 |
-| [`gen_sheet_from_plaintext.py`](gen_sheet_from_plaintext.py) | Writes a whole KiCad sheet from a plaintext-schematic section. | `hwboard` | – | 0.1.0 |
-| [`sync_sheet.py`](sync_sheet.py) | Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP). | `flatten_sheets`, `gen_sheet_from_plaintext`, `hwboard`, `nc_to_labels` | – | 0.1.0 |
+| [`gen_sheet_from_plaintext.py`](gen_sheet_from_plaintext.py) | Writes a whole KiCad sheet from a plaintext-schematic section. | `fields_top_left`, `flatten_sheets`, `hwboard` | – | 0.1.0 |
+| [`sync_sheet.py`](sync_sheet.py) | Brings a hand-arranged sheet in line with its plaintext (symbol swap, pins, values, DNP). | `fields_top_left`, `flatten_sheets`, `gen_sheet_from_plaintext`, `hwboard`, `nc_to_labels` | – | 0.1.0 |
+| [`fields_top_left.py`](fields_top_left.py) | Puts box symbols' Reference / Value at the body's top left (rotated / mirrored ones listed for a person). | `flatten_sheets`, `nc_to_labels` | – | 0.1.0 |
 | [`nc_to_labels.py`](nc_to_labels.py) | Newly netted pins that show as no-connect get a label. | `flatten_sheets`, `gen_sheet_from_plaintext`, `hwboard` | – | 0.1.0 |
 | [`restore_refs.py`](restore_refs.py) | Restores reference designators after a copy-paste re-annotation. | `hwboard` | – | 0.1.0 |
 | [`flatten_sheets.py`](flatten_sheets.py) | Hierarchical sheets onto one page as framed boxes (same UUIDs and refs). | `hwboard` | – | 0.1.0 |

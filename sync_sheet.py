@@ -44,6 +44,7 @@ import gen_sheet_from_plaintext as gen
 from gen_sheet_from_plaintext import pins_of
 from nc_to_labels import read_doc, child, place
 from hwboard import assert_closed
+import fields_top_left
 
 # a point rounded to 0.01 mm, so float noise can't stop two coordinates matching
 R2 = lambda x, y: (round(float(x), 2), round(float(y), 2))
@@ -221,6 +222,8 @@ def main():
         first = lambda n: n[0] if (isinstance(n, list) and n and isinstance(n[0], list)) else n
         ins = next(k for k, c in enumerate(root) if isinstance(c, list) and c[0] == "sheet_instances")
         root[ins:ins] = [first(n) for n in new_nodes] + [first(frame), first(title)]
+        # Reference / Value at the body's top left for box symbols (2026-12-17; fields_top_left.py)
+        fields_top_left.place_fields(root, set(new_refs))
         libs = lib_pins()
 
     # 3. sync pins with the doc
