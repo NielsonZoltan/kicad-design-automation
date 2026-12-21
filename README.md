@@ -92,6 +92,8 @@ git submodule update --init --recursive
 | [`fields_top_left.py`](fields_top_left.py) | Puts box symbols' Reference / Value at the body's top left (rotated / mirrored ones listed for a person). | `flatten_sheets`, `nc_to_labels` | – | 0.1.0 |
 | [`nc_to_labels.py`](nc_to_labels.py) | Newly netted pins that show as no-connect get a label. | `flatten_sheets`, `gen_sheet_from_plaintext`, `hwboard` | – | 0.1.0 |
 | [`restore_refs.py`](restore_refs.py) | Restores reference designators after a copy-paste re-annotation. | `hwboard` | – | 0.1.0 |
+| [`split_sheets.py`](split_sheets.py) | Inverse of flatten: one page of titled boxes into nested hierarchical sheets; nets leaving a box become sheet pins (reusable blocks). | `hwboard` | – | 0.1.0 |
+| [`relink_pcb.py`](relink_pcb.py) | After split_sheets: re-link PCB footprints to the new sheet paths and rename local nets, placements kept (KiCad Python). | `hwboard`, `pcbnew` | – | 0.1.0 |
 | [`flatten_sheets.py`](flatten_sheets.py) | Hierarchical sheets onto one page as framed boxes (same UUIDs and refs). | `hwboard` | – | 0.1.0 |
 | [`color_labels.py`](color_labels.py) | Colours net labels by where the net goes and adds the legend. | `hwboard` | – | 0.1.0 |
 | [`apply_mpn.py`](apply_mpn.py) | Writes Manufacturer / MPN / extra fields / datasheet links into the schematic from the MPN CSV. | `hwboard` | – | 0.1.0 |
