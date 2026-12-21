@@ -408,12 +408,31 @@ def build(root_path, sheet_dir, spread, project, titles=None, keep=("NEW PARTS",
         R.file = "__".join(chainp) + ".kicad_sch"
 
     frames = sorted([R for R in rects if R.parent is None], key=lambda R: (R.y0, R.x0))
-    root_items = [n for n in top_items]
-    for F in frames:
-        pins, labels, w, h = sheet_symbol(F, set(), True, snap(F.x0), snap(F.y0))
-        root_items.append(sheet_node(F, snap(F.x0), snap(F.y0), w, h, pins, []))
+    root_items = list(top_items)
+    def walk_root(n):
+        if isinstance(n, list):
+            if n and n[0] in COORD_KEYS and len(n) >= 3:
+                try:
+                    yield float(n[1]), float(n[2])
+                except ValueError:
+                    pass
+            for c in n:
+                yield from walk_root(c)
+    fx0, fy0 = min(F.x0 for F in frames), min(F.y0 for F in frames)
+    right = 0
+    for F in frames:                   # spread the frames too, with room for the pin labels left of the first column
+        ox, oy = snap(2 * MARGIN + (F.x0 - fx0) * spread), snap(2 * MARGIN + (F.y0 - fy0) * spread)
+        pins, labels, w, h = sheet_symbol(F, set(), True, ox, oy)
+        root_items.append(sheet_node(F, ox, oy, w, h, pins, []))
         root_items += labels
+        right = max(right, ox + w + MARGIN)
         make(F, [F.sheet_uuid])
+    if top_items:                      # label key, staging boxes: one rigid shift to the right of the blocks
+        xs = [c[0] for n in top_items for c in walk_root(n)]
+        ys = [c[1] for n in top_items for c in walk_root(n)]
+        dx, dy = snap(right + MARGIN - min(xs)), snap(2 * MARGIN - min(ys))
+        for n in top_items:
+            shift(n, dx, dy)
     for n in top_items:                 # root labels stay global
         pass
     for n in root_items:
@@ -425,6 +444,9 @@ def build(root_path, sheet_dir, spread, project, titles=None, keep=("NEW PARTS",
     lsi = new_root.index(g(new_root, "lib_symbols"))
     new_root[lsi] = ["lib_symbols"] + [lib_syms[u] for u in sorted(used) if u in lib_syms]
     new_root += root_items
+    ext = [c for n in root_items for c in walk_root(n)]
+    pi = new_root.index(g(new_root, "paper"))
+    new_root[pi] = pick_paper(max(x for x, _ in ext) + 4 * MARGIN, max(y for _, y in ext) + MARGIN)
     new_root += route_groups(root_items)
     new_root.append(["sheet_instances", ["path", '"/"', ["page", '"1"']]])
     new_root += [c for c in root if isinstance(c, list) and c[0] == "embedded_fonts"]
