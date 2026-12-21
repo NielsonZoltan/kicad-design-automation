@@ -358,7 +358,7 @@ def build(root_path, sheet_dir, spread, project, titles=None, keep=("NEW PARTS",
                 for inst in ga(g(n, "instances"), "project"):
                     for p in ga(inst, "path"):
                         p[1] = q("/" + "/".join([root_uuid] + path_uuids))
-        used = {uq(g(n, "lib_id")[1]) for n in items if n[0] == "symbol"}
+        used = {uq((g(n, "lib_name") or g(n, "lib_id"))[1]) for n in items if n[0] == "symbol"}
         paper = pick_paper(wmax, hmax)
         groups = []
         doc = ["kicad_sch", g(root, "version"), g(root, "generator"), g(root, "generator_version"),
@@ -440,7 +440,7 @@ def build(root_path, sheet_dir, spread, project, titles=None, keep=("NEW PARTS",
             sym_path[uq(g(n, "uuid")[1])] = []
     keep_heads = ("version", "generator", "generator_version", "uuid", "paper", "title_block", "lib_symbols")
     new_root = ["kicad_sch"] + [c for c in root if isinstance(c, list) and c[0] in keep_heads]
-    used = {uq(g(n, "lib_id")[1]) for n in root_items if n[0] == "symbol"}
+    used = {uq((g(n, "lib_name") or g(n, "lib_id"))[1]) for n in root_items if n[0] == "symbol"}
     lsi = new_root.index(g(new_root, "lib_symbols"))
     new_root[lsi] = ["lib_symbols"] + [lib_syms[u] for u in sorted(used) if u in lib_syms]
     new_root += root_items

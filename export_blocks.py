@@ -68,7 +68,7 @@ def props(sym):
 
 def symbols(text):
     """Yield the text of each placed symbol (top-level '(symbol' with a lib_id)."""
-    for m in re.finditer(r'\n\t\(symbol\n\t\t\(lib_id "([^"]+)"', text):
+    for m in re.finditer(r'\n\t\(symbol\n(?:\t\t\(lib_name .*\n)?\t\t\(lib_id "([^"]+)"', text):
         start = m.start() + 1
         end = text.find("\n\t)\n", start)
         yield m.group(1), text[start:end]
@@ -80,6 +80,7 @@ def main():
     ap.add_argument("--lib", required=True)
     ap.add_argument("--maturity", default="proto", choices=["proto", "bench", "proven"])
     ap.add_argument("--prefix", default="")
+    ap.add_argument("--from-flat", action="store_true", help="Record the flat board as source for temporary splits")
     ap.add_argument("--sheets", default="sheets")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(rest)
@@ -110,9 +111,10 @@ def main():
             parts.append(f"{ref} {p.get('Value', '')}" + (f" {mpn}" if mpn and mpn != p.get("Value") else ""))
             if ":" in p.get("Footprint", ""):
                 fplibs.add(p["Footprint"].split(":")[0])
+        origin = f"{Path(board.sch).name} -> {f.name}" if a.from_flat else f"{a.sheets}/{f.name}"
         meta = {"description": title,
                 "keywords": " ".join(sorted(set(re.findall(r"[a-z0-9+]+", (f.stem + " " + title).lower())))),
-                "fields": {"Source": f"{repo.name} {board.project.relative_to(repo).as_posix()}/{a.sheets}/{f.name}",
+                "fields": {"Source": f"{repo.name} {board.project.relative_to(repo).as_posix()}/{origin}",
                            "Commit": commit, "Maturity": maturity, "Pins": ", ".join(pins),
                            "Parts": "; ".join(parts), "Footprint libraries": ", ".join(sorted(fplibs))}}
         done.append((name, len(pins), len(parts)))
