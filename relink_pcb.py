@@ -17,7 +17,7 @@ PSEUDOCODE
   3. For each pad: old net name -> netlist's net name for (ref, pad); every old name must map to one new name.
   4. Rename the nets, save the board; patch .kicad_pro netclass_patterns and board.toml quoted names.
 
-New 2026-12-18 (Ghostwire probe split into reusable sheets).
+New 2026-12-18 (reference board: 298 footprints re-linked after split_sheets, parity unchanged).
 """
 import json, re, subprocess, sys, tempfile, xml.etree.ElementTree as ET
 from pathlib import Path

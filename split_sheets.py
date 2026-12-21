@@ -33,7 +33,7 @@ PSEUDOCODE
   6. Write the sheet files, the root, the .kicad_pro sheet list, and a JSON map (symbol uuid -> sheet path) for the
      PCB re-link.
 
-New 2026-12-18 (Ghostwire probe: "all the groups pulled into stubs for re-use", Landon).
+New 2026-12-18 (reference board: a 7-frame, 45-box one-page schematic split into reusable blocks).
 """
 import argparse, json, math, re, uuid as uuidlib
 from collections import defaultdict, Counter

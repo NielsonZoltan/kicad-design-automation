@@ -179,6 +179,30 @@ summary = "Hierarchical sheets onto one page as framed boxes (same UUIDs and ref
 uses = ["hwboard"]
 requires = []
 
+[tools.split_sheets]
+group = "schematic"
+version = "0.1.0"
+status = "experimental"
+summary = "One page of titled boxes into nested hierarchical sheets; nets leaving a box become sheet pins (reusable blocks)"
+uses = ["hwboard"]
+requires = []
+
+[tools.relink_pcb]
+group = "schematic"
+version = "0.1.0"
+status = "experimental"
+summary = "After split_sheets: PCB footprints re-linked to the new sheet paths, local nets renamed, placements kept"
+uses = ["hwboard"]
+requires = ["kicad"]
+
+[tools.export_blocks]
+group = "schematic"
+version = "0.1.0"
+status = "experimental"
+summary = "Leaf sheets of a board into a KiCad design block library with source, maturity, pins and parts metadata"
+uses = ["hwboard"]
+requires = []
+
 [tools.color_labels]
 group = "schematic"
 version = "0.1.0"
