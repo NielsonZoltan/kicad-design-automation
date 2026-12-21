@@ -36,6 +36,11 @@ def nets(f):
             for net in root.findall("./nets/net")}
 
 
+def destination(board):
+    active = {"MONK-F28386D", "MONK-iMXRT1176", "MONK-STM32N6-VFBGA178"}
+    return Path("../NZ-Blocks") / ("NZ.kicad_blocks" if board in active else "pending-review")
+
+
 def extract(src, folder, whole_mcu=False):
     f = folder / src.name
     shutil.copy(src, f)
@@ -76,7 +81,7 @@ def extract(src, folder, whole_mcu=False):
         sheets = single
     print(run(sys.executable, "export_blocks.py", "--board", src.parent,
               "--sheets", sheets, "--from-flat", "--prefix", src.stem.lower(),
-              "--lib", "../NZ-Blocks/NZ.kicad_blocks").splitlines()[-1])
+              "--lib", destination(src.stem)).splitlines()[-1])
 
 
 if __name__ == "__main__":
