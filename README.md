@@ -96,6 +96,7 @@ git submodule update --init --recursive
 | [`split_sheets.py`](split_sheets.py) *(experimental)* | One page of titled boxes into nested hierarchical sheets; nets leaving a box become sheet pins (reusable blocks). | `hwboard` | – | 0.1.0 |
 | [`relink_pcb.py`](relink_pcb.py) *(experimental)* | After split_sheets: PCB footprints re-linked to the new sheet paths, local nets renamed, placements kept. | `hwboard` | kicad | 0.1.0 |
 | [`export_blocks.py`](export_blocks.py) *(experimental)* | Leaf sheets of a board into a KiCad design block library with source, maturity, pins and parts metadata. | `hwboard` | – | 0.1.0 |
+| [`export_monk.py`](export_monk.py) *(experimental)* | Flat MONK schematics into block library sheets through split_sheets and export_blocks, on temporary copies, nets compared before and after. | `export_blocks`, `split_sheets` | – | 0.1.0 |
 | [`color_labels.py`](color_labels.py) | Colours net labels by where the net goes and adds the legend. | `hwboard` | – | 0.1.0 |
 | [`apply_mpn.py`](apply_mpn.py) | Writes Manufacturer / MPN / extra fields / datasheet links into the schematic from the MPN CSV. | `hwboard` | – | 0.1.0 |
 | [`bom_reels.py`](bom_reels.py) | Counts pick-and-place reels; flags one value in several footprints. | `hwboard` | – | 0.1.0 |
