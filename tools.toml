@@ -127,8 +127,8 @@ requires = []
 group = "schematic"
 version = "0.1.0"
 status = "stable"
-summary = "Final label pass: global labels coloured by net group, shaped by direction from the main chip, plus a colour key"
-uses = ["hwboard"]
+summary = "Final label pass: global labels coloured by net group, arrows as seen from the block each label sits in, plus a colour key"
+uses = ["flatten_sheets", "gen_sheet_from_plaintext", "hwboard", "nc_to_labels"]
 requires = []
 
 [tools.gen_sheet_from_plaintext]
