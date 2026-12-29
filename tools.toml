@@ -203,6 +203,14 @@ summary = "Leaf sheets of a board into a KiCad design block library with source,
 uses = ["hwboard"]
 requires = []
 
+[tools.export_monk]
+group = "schematic"
+version = "0.1.0"
+status = "experimental"
+summary = "Flat MONK schematics into block library sheets through split_sheets and export_blocks, on temporary copies, nets compared before and after"
+uses = ["export_blocks", "split_sheets"]
+requires = []
+
 [tools.color_labels]
 group = "schematic"
 version = "0.1.0"
